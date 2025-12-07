@@ -2,11 +2,11 @@ package com.smartticket.ai.service;
 
 import com.smartticket.ai.utils.StreamingReactor;
 import com.smartticket.aspect.pointcut.AiMessagePointcut;
+import com.smartticket.factory.AiModelFactory;
 import dev.langchain4j.data.message.*;
-import dev.langchain4j.invocation.InvocationParameters;
 import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
-import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.rag.AugmentationRequest;
 import dev.langchain4j.rag.AugmentationResult;
 import dev.langchain4j.rag.RetrievalAugmentor;
@@ -24,15 +24,17 @@ import java.util.concurrent.atomic.AtomicLong;
 public class MainAiServiceImpl {
 
     @Resource
-    private OpenAiStreamingChatModel openAiStreamingChatModel;
-    @Resource
     private ChatMemoryProvider chatMemoryProvider;
     @Resource
     private RetrievalAugmentor retrievalAugmentor;
     @Resource
     private AiMessagePointcut aiMessagePointcut;
+    @Resource
+    private AiModelFactory aiModelFactory;
 
-    public Flux<String> chat(String memoryId, String userMessage, InvocationParameters invocationParameters) {
+    public Flux<String> chat(String memoryId, String userMessage, String modelId) {
+        StreamingChatModel model = aiModelFactory.getModel(modelId);
+
         ChatMemory chatMemory = chatMemoryProvider.get(memoryId);
         ChatMessage chatMessage = UserMessage.from(TextContent.from(userMessage));
         chatMemory.add(chatMessage);
@@ -49,7 +51,7 @@ public class MainAiServiceImpl {
         /* 3. 拼完整文本（给落库用）*/
         StringBuilder aiMessage = new StringBuilder();
 
-        Flux<String> flux = StreamingReactor.flex(openAiStreamingChatModel, messages);
+        Flux<String> flux = StreamingReactor.flex(model, messages);
 
         return flux.doOnNext(chunk -> {
                     if (chunk.startsWith("__TOKEN_USAGE__")) {

@@ -25,7 +25,6 @@ import dev.langchain4j.rag.query.transformer.CompressingQueryTransformer;
 import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import dev.langchain4j.web.search.searchapi.SearchApiWebSearchEngine;
 import jakarta.annotation.Resource;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -39,7 +38,7 @@ public class RagConfiguration {
 
     @Resource
     private EmbeddingStoreProperties storeProperties;
-    @Autowired
+    @Resource
     private OpenAiChatModel chatModel;
 
     @Bean
