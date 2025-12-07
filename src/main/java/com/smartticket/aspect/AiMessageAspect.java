@@ -4,8 +4,11 @@ import com.smartticket.entity.MessageFeedback;
 import com.smartticket.entity.ModelCallLog;
 import com.smartticket.service.impl.MessageFeedbackServiceImpl;
 import com.smartticket.service.impl.ModelCallLogServiceImpl;
+import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.memory.ChatMemory;
+import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
 import jakarta.annotation.Resource;
@@ -25,6 +28,8 @@ public class AiMessageAspect {
     @Resource
     private ChatMemoryStore chatMemoryStore;
     @Resource
+    private ChatMemoryProvider chatMemoryProvider;
+    @Resource
     private MessageFeedbackServiceImpl messageFeedbackService;
     @Resource
     private StringRedisTemplate stringRedisTemplate;
@@ -35,11 +40,13 @@ public class AiMessageAspect {
     public void before(String memoryId, String aiMessage, Long tokenUsage){
         String sessionId = memoryId.substring(memoryId.indexOf(":") + 1);
         Long userId = Long.valueOf(memoryId.substring(0, memoryId.indexOf(":")));
-
+        //将ai消息加入chatMemory上下文
+        ChatMemory chatMemory = chatMemoryProvider.get(memoryId);
+        chatMemory.add(AiMessage.from(aiMessage));
+        //将模型调用日志存到数据库
         saveToModelCallLog(userId, sessionId, tokenUsage);
-
+        //将消息反馈信息预存到数据库
         saveToMessageFeedback(userId, sessionId, aiMessage);
-
     }
 
     @Async("aiMessagePersistExecutor")

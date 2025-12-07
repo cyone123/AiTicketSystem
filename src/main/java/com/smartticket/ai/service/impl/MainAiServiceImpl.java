@@ -1,5 +1,6 @@
-package com.smartticket.ai.service;
+package com.smartticket.ai.service.impl;
 
+import com.smartticket.ai.service.MainAiService;
 import com.smartticket.ai.utils.StreamingReactor;
 import com.smartticket.aspect.pointcut.AiMessagePointcut;
 import com.smartticket.factory.AiModelFactory;
@@ -21,7 +22,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Component
 @Slf4j
-public class MainAiServiceImpl {
+public class MainAiServiceImpl implements MainAiService {
 
     @Resource
     private ChatMemoryProvider chatMemoryProvider;
@@ -34,17 +35,13 @@ public class MainAiServiceImpl {
 
     public Flux<String> chat(String memoryId, String userMessage, String modelId) {
         StreamingChatModel model = aiModelFactory.getModel(modelId);
+        //从chatMemory获取上下文消息
+        List<ChatMessage> messages = getAndAddChatMessages(memoryId, userMessage);
+        UserMessage inputMessage = UserMessage.from(TextContent.from(userMessage));
+        //获取检索增强的消息
+        ChatMessage augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages);
 
-        ChatMemory chatMemory = chatMemoryProvider.get(memoryId);
-        ChatMessage chatMessage = UserMessage.from(TextContent.from(userMessage));
-        chatMemory.add(chatMessage);
-        List<ChatMessage> messages = chatMemory.messages();
-
-        AugmentationRequest augmentationRequest = new AugmentationRequest(chatMessage, Metadata.from(chatMessage, memoryId, messages));
-        AugmentationResult augmentationResult = retrievalAugmentor.augment(augmentationRequest);
-        ChatMessage message = augmentationResult.chatMessage();
-
-        messages.add(message);
+        messages.add(augmentMessage);
 
         AtomicLong tokenUsage = new AtomicLong(-1);
 
@@ -63,9 +60,23 @@ public class MainAiServiceImpl {
                 .filter( chunk -> !chunk.startsWith("__TOKEN_USAGE__"))
                 .doOnComplete(() -> {
                     aiMessagePointcut.aiStreamDone(memoryId, aiMessage.toString(), tokenUsage.get());
-                    chatMemory.add(AiMessage.from(aiMessage.toString()));
                 })
                 .doOnError((e) -> log.error("流式传输异常", e));
+    }
+
+    public List<ChatMessage> getAndAddChatMessages(String memoryId, String userMessage){
+        ChatMemory chatMemory = chatMemoryProvider.get(memoryId);
+        List<ChatMessage> chatMessages = chatMemory.messages();
+
+        ChatMessage inputMessage = UserMessage.from(TextContent.from(userMessage));
+        chatMemory.add(inputMessage);
+        return chatMessages;
+    }
+
+    public ChatMessage getRetrieverAugmentMessage(String memoryId, UserMessage inputMessage, List<ChatMessage> messages){
+        AugmentationRequest augmentationRequest = new AugmentationRequest(inputMessage, Metadata.from(inputMessage, memoryId, messages));
+        AugmentationResult augmentationResult = retrievalAugmentor.augment(augmentationRequest);
+        return augmentationResult.chatMessage();
     }
 }
 
