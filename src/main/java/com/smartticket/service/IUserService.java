@@ -1,7 +1,10 @@
 package com.smartticket.service;
 
+import com.smartticket.dto.UserLoginDTO;
+import com.smartticket.dto.UserRegisterDTO;
 import com.smartticket.entity.User;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.smartticket.vo.UserLoginVO;
 
 /**
  * <p>
@@ -13,4 +16,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IUserService extends IService<User> {
 
+    UserLoginVO login(UserLoginDTO userLoginDTO);
+
+    void register(UserRegisterDTO userRegisterDTO);
 }

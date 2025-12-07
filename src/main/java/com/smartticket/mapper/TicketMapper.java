@@ -1,6 +1,9 @@
 package com.smartticket.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.smartticket.dto.TicketPageQueryDTO;
 import com.smartticket.entity.Ticket;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -15,4 +18,5 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface TicketMapper extends BaseMapper<Ticket> {
 
+    Page<Ticket> pageQuery(IPage<Ticket> page, Long userId, Integer status, String searchQuery);
 }

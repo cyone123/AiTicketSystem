@@ -26,6 +26,17 @@ spring:
       host: localhost
       port: 6379
       password: root
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+      location: D:\\CS\\Minio\\document\\
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+springdoc:
+  packages-to-scan: com.smartticket.controller
+  paths-to-match: /api/**
 embedding-store:
   host: 192.168.64.3
   password: qqmima123
@@ -33,4 +44,4 @@ embedding-store:
   port: 5432
   database: postgres
   dimension: 1024
-  table: items
+  table: handbook

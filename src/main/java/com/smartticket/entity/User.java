@@ -2,6 +2,7 @@ package com.smartticket.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.io.Serial;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
  * @since 2025-11-26
  */
 @Data
+@AllArgsConstructor
 public class User implements Serializable {
 
     @Serial

@@ -1,6 +1,7 @@
 package com.smartticket.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Builder;
 import lombok.Data;
 
 import java.io.Serial;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
  */
 @TableName("model_call_log")
 @Data
+@Builder
 public class ModelCallLog implements Serializable {
 
     @Serial
@@ -26,11 +28,9 @@ public class ModelCallLog implements Serializable {
 
     private Long userId;
 
-    private Long conversationId;
+    private Long sessionId;
 
-    private Integer totalTokenUsage;
-
-    private LocalDateTime createTime;
+    private Long totalTokenUsage;
 
     private LocalDateTime lastConversationTime;
 

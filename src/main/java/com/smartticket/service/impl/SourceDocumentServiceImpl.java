@@ -1,0 +1,117 @@
+package com.smartticket.service.impl;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.smartticket.ai.utils.EmbeddingStoreIngestorUtils;
+import com.smartticket.dto.DocumentPageQueryDTO;
+import com.smartticket.entity.SourceDocument;
+import com.smartticket.exception.FileIsEmptyException;
+import com.smartticket.mapper.SourceDocumentMapper;
+import com.smartticket.properties.FileProperties;
+import com.smartticket.result.PageResult;
+import com.smartticket.service.ISourceDocumentService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.smartticket.vo.SourceDocumentVO;
+import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * <p>
+ *  服务实现类
+ * </p>
+ *
+ * @author zsh
+ * @since 2025-11-26
+ */
+@Slf4j
+@Service
+public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper, SourceDocument> implements ISourceDocumentService {
+
+    @Resource
+    private EmbeddingStoreIngestorUtils ingestorUtils;
+
+    @Resource
+    private FileProperties fileProperties;
+
+    @Resource
+    private SourceDocumentMapper sourceDocumentMapper;
+
+    @Override
+    public void ingest(Integer documentId) {
+        SourceDocument sourceDocument = this.query().eq("id", documentId).one();
+        ingestorUtils.ingest(sourceDocument);
+    }
+
+    @Override
+    public SourceDocumentVO upload(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new FileIsEmptyException("上传的文件为空");
+        }
+        String originalFilename = file.getOriginalFilename();
+        Path uploadPath = Paths.get(fileProperties.getLocation());
+        String name = UUID.randomUUID() + getFileExtension(originalFilename);
+        Path filePath = uploadPath.resolve(name);
+
+        try {
+            file.transferTo(filePath.toFile());
+            log.info("文档上传完成");
+            SourceDocument uploadedDocument = new SourceDocument(null, originalFilename, name, LocalDateTime.now(), 0);
+            this.save(uploadedDocument);
+            return SourceDocumentVO.builder()
+                    .id(uploadedDocument.getId())
+                    .title(uploadedDocument.getTitle())
+                    .createTime(uploadedDocument.getCreateTime())
+                    .status(uploadedDocument.getStatus())
+                    .build();
+        } catch (IOException e) {
+            throw new RuntimeException(e.getMessage());
+        }
+    }
+
+    @Override
+    public PageResult<SourceDocumentVO> pageQuery(DocumentPageQueryDTO pageQueryDTO) {
+
+        Page<SourceDocument> pageResult = sourceDocumentMapper.selectPage(Page.of(pageQueryDTO.getCurrentPage(), pageQueryDTO.getPageSize()), Wrappers.emptyWrapper());
+        List<SourceDocument> sourceDocuments = pageResult.getRecords();
+
+        ArrayList<SourceDocumentVO> sourceDocumentVOS = new ArrayList<>();
+        for (SourceDocument sourceDocument : sourceDocuments) {
+            SourceDocumentVO vo = SourceDocumentVO.builder()
+                    .id(sourceDocument.getId())
+                    .title(sourceDocument.getTitle())
+                    .createTime(sourceDocument.getCreateTime())
+                    .status(sourceDocument.getStatus())
+                    .build();
+            sourceDocumentVOS.add(vo);
+        }
+
+        PageResult<SourceDocumentVO> result = new PageResult<>();
+        result.setResults(sourceDocumentVOS);
+        result.setTotalCount(pageResult.getTotal());
+        return result;
+    }
+
+    @Override
+    public void delete(Integer documentId) {
+        sourceDocumentMapper.deleteById(documentId);
+    }
+
+    private String getFileExtension(String filename) {
+        return Optional.ofNullable(filename)
+                .filter(f -> f.contains("."))
+                .map(f -> f.substring(filename.lastIndexOf("."))
+                ).orElse("");
+    }
+}

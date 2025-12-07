@@ -1,6 +1,7 @@
 package com.smartticket.entity;
 
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.io.Serial;
@@ -16,7 +17,8 @@ import java.time.LocalDateTime;
  * @since 2025-11-26
  */
 @Data
-public class Document implements Serializable {
+@AllArgsConstructor
+public class SourceDocument implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -25,8 +27,10 @@ public class Document implements Serializable {
 
     private String title;
 
-    private String url;
+    private String storageName;
 
     private LocalDateTime createTime;
+
+    private Integer status;
 
 }

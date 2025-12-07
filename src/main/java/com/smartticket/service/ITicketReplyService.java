@@ -1,5 +1,6 @@
 package com.smartticket.service;
 
+import com.smartticket.dto.TicketReplyDTO;
 import com.smartticket.entity.TicketReply;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -13,4 +14,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface ITicketReplyService extends IService<TicketReply> {
 
+    void reply(TicketReplyDTO ticketReplyDTO);
 }

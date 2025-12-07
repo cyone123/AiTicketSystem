@@ -1,6 +1,7 @@
 package com.smartticket.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Builder;
 import lombok.Data;
 
 import java.io.Serial;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
  */
 @TableName("ticket_reply")
 @Data
+@Builder
 public class TicketReply implements Serializable {
 
     @Serial
@@ -26,9 +28,9 @@ public class TicketReply implements Serializable {
 
     private Long ticketId;
 
-    private Integer userId;
+    private Long userId;
 
-    private String replyText;
+    private String replyContent;
 
     private LocalDateTime createTime;
 
