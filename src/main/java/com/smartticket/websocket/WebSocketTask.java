@@ -29,7 +29,7 @@ public class WebSocketTask {
     @Resource
     private UserServiceImpl userService;
 
-    @Scheduled(cron = "0/10 * * * * * ")
+//    @Scheduled(cron = "0/10 * * * * * ")
     public void sendStatistics() throws IOException {
         if (WebSocketSessionManger.sessions.isEmpty()) {
             return;

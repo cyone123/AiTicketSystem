@@ -1,6 +1,7 @@
 package com.smartticket.controller;
 
-import com.smartticket.ai.service.impl.MainAiServiceImpl;
+import com.smartticket.ai.service.MainAiService;
+import com.smartticket.factory.AiServiceFactory;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -16,13 +17,19 @@ import reactor.core.publisher.Flux;
 public class AiChatController {
 
     @Resource
-    private MainAiServiceImpl mainAiServiceImpl;
-
+    private AiServiceFactory aiServiceFactory;
 
     @Operation(summary = "基本对话")
     @GetMapping("/chat")
     public Flux<String> chat(@RequestParam String memoryId, @RequestParam String userMessage, @RequestParam String modelId){
-        return mainAiServiceImpl.chat(memoryId, userMessage, modelId);
+        MainAiService aiService = aiServiceFactory.getAiService(modelId, false);
+        return aiService.chat(memoryId, userMessage);
     }
 
+    @Operation(summary = "联网搜索对话")
+    @GetMapping("/chat/webSearch")
+    public Flux<String> chatWithWebSearch(@RequestParam String memoryId, @RequestParam String userMessage, @RequestParam String modelId){
+        MainAiService aiService = aiServiceFactory.getAiService(modelId, true);
+        return aiService.chat(memoryId, userMessage);
+    }
 }

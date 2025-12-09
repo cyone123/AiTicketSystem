@@ -3,7 +3,6 @@ package com.smartticket.ai.service.impl;
 import com.smartticket.ai.service.MainAiService;
 import com.smartticket.ai.utils.StreamingReactor;
 import com.smartticket.aspect.pointcut.AiMessagePointcut;
-import com.smartticket.factory.AiModelFactory;
 import dev.langchain4j.data.message.*;
 import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
@@ -12,29 +11,27 @@ import dev.langchain4j.rag.AugmentationRequest;
 import dev.langchain4j.rag.AugmentationResult;
 import dev.langchain4j.rag.RetrievalAugmentor;
 import dev.langchain4j.rag.query.Metadata;
-import jakarta.annotation.Resource;
+import lombok.Builder;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
-@Component
+
 @Slf4j
+@Builder
 public class MainAiServiceImpl implements MainAiService {
 
-    @Resource
     private ChatMemoryProvider chatMemoryProvider;
-    @Resource
-    private RetrievalAugmentor retrievalAugmentor;
-    @Resource
-    private AiMessagePointcut aiMessagePointcut;
-    @Resource
-    private AiModelFactory aiModelFactory;
 
-    public Flux<String> chat(String memoryId, String userMessage, String modelId) {
-        StreamingChatModel model = aiModelFactory.getModel(modelId);
+    private RetrievalAugmentor retrievalAugmentor;
+
+    private AiMessagePointcut aiMessagePointcut;
+
+    private StreamingChatModel model;
+
+    public Flux<String> chat(String memoryId, String userMessage) {
         //从chatMemory获取上下文消息
         List<ChatMessage> messages = getAndAddChatMessages(memoryId, userMessage);
         UserMessage inputMessage = UserMessage.from(TextContent.from(userMessage));

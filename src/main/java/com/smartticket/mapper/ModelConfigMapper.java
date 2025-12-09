@@ -7,4 +7,5 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface ModelConfigMapper extends BaseMapper<ModelConfig> {
 
+    void updateByModelConfig(ModelConfig newModelConfig);
 }

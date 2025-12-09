@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.smartticket.mapper.ModelConfigMapper">
+    <update id="updateByModelConfig">
+        update model_config
+        <set>
+            <if test="modelId != null"> model_id = #{modelId},</if>
+            <if test="modelId != null"> api_key = #{modelId},</if>
+            <if test="modelId != null"> base_url = #{baseUrl},</if>
+            <if test="modelId != null"> model_name = #{modelName}</if>
+        </set>
+        where id = #{id}
+    </update>
+</mapper>
