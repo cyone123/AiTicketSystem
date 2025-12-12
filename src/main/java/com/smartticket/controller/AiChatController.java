@@ -1,7 +1,10 @@
 package com.smartticket.controller;
 
-import com.smartticket.ai.service.MainAiService;
-import com.smartticket.factory.AiServiceFactory;
+import com.smartticket.ai.service.impl.MainAiServiceImpl;
+import com.smartticket.entity.SystemPrompt;
+import com.smartticket.factory.AiModelFactory;
+import com.smartticket.service.impl.SystemPromptServiceImpl;
+import dev.langchain4j.rag.RetrievalAugmentor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -17,19 +20,31 @@ import reactor.core.publisher.Flux;
 public class AiChatController {
 
     @Resource
-    private AiServiceFactory aiServiceFactory;
+    private SystemPromptServiceImpl systemPromptService;
+    @Resource
+    private MainAiServiceImpl mainAiService;
+    @Resource
+    private RetrievalAugmentor webSearchRetrievalAugmentor;
+    @Resource
+    private RetrievalAugmentor retrievalAugmentor;
+    @Resource
+    private AiModelFactory aiModelFactory;
 
     @Operation(summary = "基本对话")
     @GetMapping("/chat")
     public Flux<String> chat(@RequestParam String memoryId, @RequestParam String userMessage, @RequestParam String modelId){
-        MainAiService aiService = aiServiceFactory.getAiService(modelId, false);
-        return aiService.chat(memoryId, userMessage);
+        mainAiService.setModel(aiModelFactory.getModel(modelId));
+        mainAiService.setRetrievalAugmentor(retrievalAugmentor);
+        SystemPrompt systemPrompt = systemPromptService.query().eq("status", 1).one();
+        return mainAiService.chat(memoryId, userMessage, systemPrompt.getContent());
     }
 
     @Operation(summary = "联网搜索对话")
     @GetMapping("/chat/webSearch")
     public Flux<String> chatWithWebSearch(@RequestParam String memoryId, @RequestParam String userMessage, @RequestParam String modelId){
-        MainAiService aiService = aiServiceFactory.getAiService(modelId, true);
-        return aiService.chat(memoryId, userMessage);
+        mainAiService.setModel(aiModelFactory.getModel(modelId));
+        mainAiService.setRetrievalAugmentor(webSearchRetrievalAugmentor);
+        SystemPrompt systemPrompt = systemPromptService.query().eq("status", 1).one();
+        return mainAiService.chat(memoryId, userMessage, systemPrompt.getContent());
     }
 }

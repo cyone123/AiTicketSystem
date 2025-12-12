@@ -11,8 +11,11 @@ import dev.langchain4j.rag.AugmentationRequest;
 import dev.langchain4j.rag.AugmentationResult;
 import dev.langchain4j.rag.RetrievalAugmentor;
 import dev.langchain4j.rag.query.Metadata;
+import jakarta.annotation.Resource;
 import lombok.Builder;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
@@ -21,19 +24,22 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 @Builder
+@Component
 public class MainAiServiceImpl implements MainAiService {
 
+    @Resource
     private ChatMemoryProvider chatMemoryProvider;
-
+    @Resource
+    private AiMessagePointcut aiMessagePointcut;
+    @Setter
+    private StreamingChatModel model;
+    @Setter
     private RetrievalAugmentor retrievalAugmentor;
 
-    private AiMessagePointcut aiMessagePointcut;
-
-    private StreamingChatModel model;
-
-    public Flux<String> chat(String memoryId, String userMessage) {
+     public Flux<String> chat(String memoryId, String userMessage, String systemPrompt) {
         //从chatMemory获取上下文消息
-        List<ChatMessage> messages = getAndAddChatMessages(memoryId, userMessage);
+        List<ChatMessage> messages = getAndAddChatMessages(memoryId, userMessage, systemPrompt);
+
         UserMessage inputMessage = UserMessage.from(TextContent.from(userMessage));
         //获取检索增强的消息
         ChatMessage augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages);
@@ -58,12 +64,16 @@ public class MainAiServiceImpl implements MainAiService {
                 .doOnComplete(() -> {
                     aiMessagePointcut.aiStreamDone(memoryId, aiMessage.toString(), tokenUsage.get());
                 })
-                .doOnError((e) -> log.error("流式传输异常", e));
+                .doOnError((e) -> System.out.println("流式传输异常"));
     }
 
-    public List<ChatMessage> getAndAddChatMessages(String memoryId, String userMessage){
+    public List<ChatMessage> getAndAddChatMessages(String memoryId, String userMessage, String systemPrompt) {
         ChatMemory chatMemory = chatMemoryProvider.get(memoryId);
         List<ChatMessage> chatMessages = chatMemory.messages();
+        if (chatMessages.isEmpty()) {
+            chatMemory.add(SystemMessage.from(systemPrompt));
+            chatMessages.add(SystemMessage.from(systemPrompt));
+        }
 
         ChatMessage inputMessage = UserMessage.from(TextContent.from(userMessage));
         chatMemory.add(inputMessage);

@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.smartticket.dto.ModelConfigDTO;
 import com.smartticket.entity.ModelConfig;
 import com.smartticket.factory.AiModelFactory;
-import com.smartticket.factory.AiServiceFactory;
 import com.smartticket.mapper.ModelConfigMapper;
 import com.smartticket.properties.DefaultModelProperties;
 import com.smartticket.service.IModelConfigService;
@@ -16,7 +15,6 @@ import jakarta.annotation.Resource;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
-import java.awt.image.WritableRaster;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,8 +26,6 @@ public class ModelConfigServiceImpl extends ServiceImpl<ModelConfigMapper, Model
     private DefaultModelProperties defaultModelProperties;
     @Resource
     private AiModelFactory aiModelFactory;
-    @Resource
-    private AiServiceFactory aiServiceFactory;
     @Resource
     private ModelConfigMapper modelConfigMapper;
 
@@ -53,7 +49,6 @@ public class ModelConfigServiceImpl extends ServiceImpl<ModelConfigMapper, Model
         if (modelConfigDTO.getStatus() != 0) {
             aiModelFactory.removeModel(oldModelConfig.getModelId());
             aiModelFactory.addModel(newModelConfig);
-            aiServiceFactory.removeAiService(oldModelConfig.getModelId());
         }
         modelConfigMapper.updateByModelConfig(newModelConfig);
     }
@@ -88,7 +83,6 @@ public class ModelConfigServiceImpl extends ServiceImpl<ModelConfigMapper, Model
         this.update(new UpdateWrapper<ModelConfig>().eq("model_id", modelId).set("status", status));
         if (status == 0) {
             aiModelFactory.removeModel(modelId);
-            aiServiceFactory.removeAiService(modelId);
         }else if (status == 1) {
             aiModelFactory.addModel(modelConfig);
         }
@@ -112,7 +106,6 @@ public class ModelConfigServiceImpl extends ServiceImpl<ModelConfigMapper, Model
         }
         if (model.getStatus() == 1) {
             aiModelFactory.removeModel(modelId);
-            aiServiceFactory.removeAiService(modelId);
 
         }
         modelConfigMapper.delete(Wrappers.query(ModelConfig.class).eq("model_id", modelId));

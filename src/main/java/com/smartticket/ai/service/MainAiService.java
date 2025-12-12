@@ -8,9 +8,9 @@ import java.util.List;
 
 public interface MainAiService {
 
-    Flux<String> chat(String memoryId, String userMessage);
+    Flux<String> chat(String memoryId, String userMessage, String systemPrompt);
 
-    List<ChatMessage> getAndAddChatMessages(String memoryId, String userMessage);
+    List<ChatMessage> getAndAddChatMessages(String memoryId, String userMessage, String systemPrompt);
 
     ChatMessage getRetrieverAugmentMessage(String memoryId, UserMessage inputMessage, List<ChatMessage> messages);
 }

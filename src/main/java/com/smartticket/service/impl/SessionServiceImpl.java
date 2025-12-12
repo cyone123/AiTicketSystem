@@ -72,12 +72,7 @@ public class SessionServiceImpl extends ServiceImpl<SessionMapper, Session> impl
                 messageVO.setRole("user");
                 Content content = userMessage.contents().get(0);
                 if (content instanceof TextContent textContent) {
-                    String text = textContent.text();
-                    //TODO 用户消息是否还需要去除回车
-                    if (text.contains("\n")) {
-                        text = text.substring(0, text.indexOf('\n'));
-                    }
-                    messageVO.setContent(text);
+                    messageVO.setContent(textContent.text());
                     messageVOS.add(messageVO);
                 }//只支持文本类型消息
             } else if (message instanceof AiMessage aiMessage) {

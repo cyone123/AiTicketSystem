@@ -76,7 +76,7 @@ public class EmbeddingStoreIngestorUtils {
                 .build();
         defaultEmbeddingStoreIngestor.ingest(document);
     }
-
+    //TODO: 自定义文档分片嵌入
     public void customIngest(Document document, int segmentCharSize, int overlapCharSize){
         DocumentSplitter documentSplitter = DocumentSplitters.recursive(segmentCharSize, overlapCharSize);
         List<TextSegment> textSegments = documentSplitter.split(document);
