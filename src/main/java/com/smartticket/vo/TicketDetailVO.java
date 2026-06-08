@@ -8,6 +8,7 @@ import lombok.Data;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class TicketDetailVO implements Serializable {
@@ -24,11 +25,30 @@ public class TicketDetailVO implements Serializable {
     private Long userId;
 
     /**
-     * 1：待处理，2：处理中，3：已完成 4：已取消
+     * 1：待受理，2：已分派，3：处理中，4：已关闭，5：已取消
      */
     private Integer status;
 
+    private Long assigneeId;
+
     private String replyContent;
+
+    private List<TicketReplyVO> replies;
+
+    private List<TicketStatusHistoryVO> statusHistories;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime assignedAt;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime updateTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime closedAt;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime cancelledAt;
 }

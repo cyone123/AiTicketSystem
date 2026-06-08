@@ -7,5 +7,6 @@ public class TicketReplyDTO {
 
     private Long ticketId;
     private String replyContent;
+    private String reason;
     private Long replyUserId;
 }

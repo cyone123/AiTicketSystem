@@ -23,10 +23,15 @@ public class TicketsVO implements Serializable {
     private Long userId;
 
     /**
-     * 1：待处理，2：处理中，3：已完成
+     * 1：待受理，2：已分派，3：处理中，4：已关闭，5：已取消
      */
     private Integer status;
 
+    private Long assigneeId;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime updateTime;
 }

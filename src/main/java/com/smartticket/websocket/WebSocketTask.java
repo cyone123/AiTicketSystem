@@ -35,7 +35,9 @@ public class WebSocketTask {
             return;
         }
         Long totalMessages = messageFeedbackService.query().count();
-        Long pendingTickets = ticketService.query().eq("status", TicketConstant.TO_BE_RESOLVE).or().eq("status", TicketConstant.HAS_RESOLVED).count();
+        Long pendingTickets = ticketService.query()
+                .in("status", TicketConstant.NEW, TicketConstant.ASSIGNED, TicketConstant.IN_PROGRESS)
+                .count();
         Long activeUsers = userService.query().count();
         Long helpful = messageFeedbackService.query().eq("feedback", "HELPFUL").count();
         Long notHelpful = messageFeedbackService.query().eq("feedback", "NOT_HELPFUL").count();

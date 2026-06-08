@@ -1,14 +1,11 @@
 package com.smartticket.controller;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.smartticket.dto.TicketReplyDTO;
-import com.smartticket.entity.Ticket;
 import com.smartticket.result.Result;
 import com.smartticket.service.impl.TicketReplyServiceImpl;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.stereotype.Controller;
 
 /**
  * <p>

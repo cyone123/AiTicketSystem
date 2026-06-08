@@ -6,8 +6,12 @@
         select * from ticket
         <where>
             <if test="userId != null"> user_id = #{userId} </if>
+            <if test="assigneeId != null"> and assignee_id = #{assigneeId} </if>
             <if test="status != null"> and `status` = #{status} </if>
-            <if test="searchQuery != null"> and title like #{searchQuery} </if>
+            <if test="searchQuery != null and searchQuery != ''">
+                and (title like concat('%', #{searchQuery}, '%') or content like concat('%', #{searchQuery}, '%'))
+            </if>
         </where>
+        order by update_time desc, create_time desc
     </select>
 </mapper>
