@@ -5,31 +5,36 @@ import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.langchain4j.model.output.TokenUsage;
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+@Slf4j
 public final class StreamingReactor {
 
-    public static Flux<String> flex (StreamingChatModel model, List<ChatMessage> messages) {
-        return Flux.create( sink -> model.chat(messages, new MyStreamingResponseHandler(sink)));
+    private StreamingReactor() {
     }
 
-    private static class  MyStreamingResponseHandler implements StreamingChatResponseHandler {
+    public static Flux<String> flex(StreamingChatModel model, List<ChatMessage> messages) {
+        return Flux.create(sink -> model.chat(messages, new MyStreamingResponseHandler(sink)));
+    }
+
+    private static class MyStreamingResponseHandler implements StreamingChatResponseHandler {
 
         private final FluxSink<String> sink;
-//        private final StringBuilder content = new StringBuilder();
+        /** 是否已向下游输出过 token——决定错误是否可安全重试/降级 */
+        private final AtomicBoolean started = new AtomicBoolean(false);
 
-        MyStreamingResponseHandler (FluxSink<String> sink) {
+        MyStreamingResponseHandler(FluxSink<String> sink) {
             this.sink = sink;
-            sink.onCancel(this::cleanUp);
-            sink.onDispose(this::cleanUp);
         }
 
         @Override
         public void onPartialResponse(String partialResponse) {
-//            content.append(partialResponse);
+            started.set(true);
             sink.next(partialResponse);
         }
 
@@ -44,11 +49,14 @@ public final class StreamingReactor {
 
         @Override
         public void onError(Throwable error) {
-
-        }
-
-        public void cleanUp(){
-
+            // 关键修复：原实现为空，错误不传播 -> Flux 永久挂起，熔断/重试无法触发。
+            log.error("模型流式调用异常", error);
+            if (started.get()) {
+                // 已输出过内容，重试/降级会导致内容重复，包装为不可重试异常
+                sink.error(new StreamAlreadyStartedException(error));
+            } else {
+                sink.error(error);
+            }
         }
     }
 }

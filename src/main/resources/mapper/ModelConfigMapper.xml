@@ -4,10 +4,12 @@
     <update id="updateByModelConfig">
         update model_config
         <set>
+            <if test="type != null"> type = #{type},</if>
             <if test="modelId != null"> model_id = #{modelId},</if>
-            <if test="modelId != null"> api_key = #{modelId},</if>
-            <if test="modelId != null"> base_url = #{baseUrl},</if>
-            <if test="modelId != null"> model_name = #{modelName}</if>
+            <if test="apiKey != null"> api_key = #{apiKey},</if>
+            <if test="baseUrl != null"> base_url = #{baseUrl},</if>
+            <if test="modelName != null"> model_name = #{modelName},</if>
+            <if test="status != null"> status = #{status},</if>
         </set>
         where id = #{id}
     </update>
