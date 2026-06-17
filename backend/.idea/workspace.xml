@@ -1,0 +1,534 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="17c0eab3-f95c-4ba7-a2da-7cc19d6f03b5" name="更改" comment="实现工单状态机 完善工单流转">
+      <change beforePath="$PROJECT_DIR$/../.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.idea/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.idea/dataSources.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.idea/encodings.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.idea/misc.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.idea/vcs.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../README.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../pom.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/Application.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/config/ChatMemoryConfiguration.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/config/RagConfiguration.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/config/ResilienceConfiguration.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/config/SystemPromptManage.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/resilience/ResilientChatExecutor.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/service/MainAiService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/service/impl/MainAiServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/tools/SimpleTools.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/utils/EmbeddingStoreIngestorUtils.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/utils/PersistentChatMemoryStore.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/utils/StreamAlreadyStartedException.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/ai/utils/StreamingReactor.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/aspect/AiMessageAspect.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/aspect/pointcut/AiMessagePointcut.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/config/AsyncConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/config/MybatisPlusConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/config/WebMvcConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/constant/MessageConstant.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/constant/TicketConstant.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/context/BaseContext.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/AiChatController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/DocumentController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/MessageFeedbackController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/ModelCallLogController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/ModelConfigController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/SessionController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/SystemPromptController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/TicketController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/TicketReplyController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/controller/UserController.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/DocumentPageQueryDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/MessageFeedbackDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/ModelConfigDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/NewSessionDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/NewTicketDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/SessionPageQueryDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/TicketActionDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/TicketAssignDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/TicketPageQueryDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/TicketReplyDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/UserLoginDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/dto/UserRegisterDTO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/MessageFeedback.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/ModelCallLog.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/ModelConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/Session.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/SourceDocument.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/SystemPrompt.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/Ticket.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/TicketCreateByAi.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/TicketReply.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/TicketStatusHistory.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/entity/User.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/enums/TicketAction.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/enums/TicketStatus.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/exception/AccountNotFoundException.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/exception/BusinessException.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/exception/FileIsEmptyException.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/exception/GlobalExceptionHandler.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/exception/InvalidPasswordException.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/exception/PasswordErrorException.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/factory/AiModelFactory.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/interceptor/JwtTokenInterceptor.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/MessageFeedbackMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/ModelCallLogMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/ModelConfigMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/SessionMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/SourceDocumentMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/SystemPromptMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/TicketMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/TicketReplyMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/TicketStatusHistoryMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/mapper/UserMapper.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/properties/DefaultModelProperties.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/properties/EmbeddingStoreProperties.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/properties/FileProperties.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/result/PageResult.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/result/Result.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/IMessageFeedbackService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/IModelCallLogService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/IModelConfigService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/ISessionService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/ISourceDocumentService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/ISystemPromptService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/ITicketReplyService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/ITicketService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/IUserService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/TicketWorkflowService.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/MessageFeedbackServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/ModelCallLogServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/ModelConfigServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/SessionServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/SourceDocumentServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/SystemPromptServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/TicketReplyServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/TicketServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/service/impl/UserServiceImpl.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/utils/GetFileExtensionUtils.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/utils/JwtUtils.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/utils/RegexUtils.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/MessageVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/ModelDetailVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/ModelVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/SessionVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/SourceDocumentVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/StatisticsVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/TicketDetailVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/TicketReplyVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/TicketStatusHistoryVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/TicketsVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/vo/UserLoginVO.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/websocket/ChatHandler.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/websocket/WebSocketConfig.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/websocket/WebSocketSessionManger.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/java/com/smartticket/websocket/WebSocketTask.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/application.yaml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/ModelCallLogMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/ModelConfigMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/SessionMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/SourceDocumentMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/SystemPromptMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/TicketMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/TicketReplyMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/TicketStatusHistoryMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/mapper/UserMapper.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/main/resources/sql/ticket-state-machine.sql" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/test/java/com/smartticket/service/TicketWorkflowServiceTest.java" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/../src/test/java/com/smartticket/test.java" beforeDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Interface" />
+        <option value="Class" />
+      </list>
+    </option>
+  </component>
+  <component name="Git.Settings">
+    <branch-grouping />
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="master" />
+      </map>
+    </option>
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/.." />
+  </component>
+  <component name="HttpClientOnboardingState">{
+  &quot;isOnboardingCommentShown&quot;: true
+}</component>
+  <component name="KubernetesApiPersistence">{}</component>
+  <component name="KubernetesApiProvider">{
+  &quot;isMigrated&quot;: true
+}</component>
+  <component name="MavenImportPreferences">
+    <option name="generalSettings">
+      <MavenGeneralSettings>
+        <option name="customMavenHome" value="D:\Java\Maven" />
+        <option name="localRepository" value="D:\Java\Maven\repository" />
+        <option name="mavenHomeTypeForPersistence" value="CUSTOM" />
+        <option name="useMavenConfig" value="false" />
+        <option name="userSettingsFile" value="D:\Java\Maven\conf\settings.xml" />
+      </MavenGeneralSettings>
+    </option>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="CurrentFile" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 2
+}</component>
+  <component name="ProjectId" id="360ialVWa1zJwtiPVAOnUPhI4pl" />
+  <component name="ProjectLevelVcsManager">
+    <ConfirmationsSetting value="2" id="Add" />
+  </component>
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ASKED_ADD_EXTERNAL_FILES": "true",
+    "HTTP 请求.generated-requests | #2.executor": "Run",
+    "HTTP 请求.generated-requests | #3.executor": "Run",
+    "JUnit.test.executor": "Run",
+    "JUnit.test.testFirst.executor": "Run",
+    "Maven.demo [clean].executor": "Run",
+    "Maven.demo [compile].executor": "Run",
+    "Maven.demo [verify].executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Notification.DisplayName-DoNotAsk-DatabaseConfigFileWatcher.found": "发现新的/更新的数据库配置",
+    "Notification.DoNotAsk-DatabaseConfigFileWatcher.found": "true",
+    "RequestMappingsPanelOrder0": "0",
+    "RequestMappingsPanelOrder1": "1",
+    "RequestMappingsPanelWidth0": "75",
+    "RequestMappingsPanelWidth1": "75",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
+    "Spring Boot.application.executor": "Run",
+    "git-widget-placeholder": "master",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "D:/Learn/project/AiTicketSystem",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "project.structure.last.edited": "模块",
+    "project.structure.proportion": "0.15",
+    "project.structure.side.proportion": "0.22447102",
+    "settings.editor.selected.configurable": "MavenSettings",
+    "vue.rearranger.settings.migration": "true",
+    "应用程序.CodeGenerator.executor": "Run"
+  },
+  "keyToStringList": {
+    "ChangesTree.GroupingKeys": [
+      "repository"
+    ],
+    "DatabaseDriversLRU": [
+      "mysql"
+    ]
+  }
+}]]></component>
+  <component name="ReactorSettings">
+    <option name="notificationShown" value="true" />
+  </component>
+  <component name="RecentsManager">
+    <key name="CreateClassDialog.RecentsKey">
+      <recent name="com.smartticket.vo" />
+      <recent name="com.smartticket.dto" />
+      <recent name="com.smartticket.exception" />
+    </key>
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="D:\CS\Learn\LangChain4j\AiServiceTicketSystem\demo\src\main\resources\mapper" />
+      <recent name="D:\CS\Learn\LangChain4j\AiServiceTicketSystem\demo\src\main\resources" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="D:\CS\Learn\LangChain4j\AiServiceTicketSystem\demo\src\main\resources\mapper" />
+    </key>
+    <key name="MoveClassesOrPackagesDialog.RECENTS_KEY">
+      <recent name="com.smartticket" />
+      <recent name="" />
+    </key>
+  </component>
+  <component name="RunDashboard">
+    <option name="excludedTypes">
+      <set>
+        <option value="HttpClient.HttpRequestRunConfigurationType" />
+      </set>
+    </option>
+  </component>
+  <component name="RunManager" selected="Spring Boot.application">
+    <configuration name="generated-requests | #2" type="HttpClient.HttpRequestRunConfigurationType" factoryName="HTTP Request" temporary="true" nameIsGenerated="true" path="$APPLICATION_CONFIG_DIR$/scratches/generated-requests.http" index="2">
+      <method v="2" />
+    </configuration>
+    <configuration name="generated-requests | #3" type="HttpClient.HttpRequestRunConfigurationType" factoryName="HTTP Request" temporary="true" nameIsGenerated="true" path="$APPLICATION_CONFIG_DIR$/scratches/generated-requests.http" index="3">
+      <method v="2" />
+    </configuration>
+    <configuration name="test" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="demo" />
+      <option name="PACKAGE_NAME" value="com.smartticket" />
+      <option name="MAIN_CLASS_NAME" value="com.smartticket.test" />
+      <option name="TEST_OBJECT" value="class" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="application" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+      <module name="demo" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.smartticket.Application" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <list>
+      <item itemvalue="HTTP Request.generated-requests | #2" />
+      <item itemvalue="HTTP Request.generated-requests | #3" />
+      <item itemvalue="JUnit.test" />
+      <item itemvalue="Spring Boot.application" />
+    </list>
+    <recent_temporary>
+      <list>
+        <item itemvalue="JUnit.test" />
+        <item itemvalue="JUnit.test" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-9f38398b9061-18abd8497189-intellij.indexing.shared.core-IU-241.14494.240" />
+        <option value="bundled-js-predefined-1d06a55b98c1-74d2a5396914-JavaScript-IU-241.14494.240" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="默认任务">
+      <changelist id="17c0eab3-f95c-4ba7-a2da-7cc19d6f03b5" name="更改" comment="" />
+      <created>1764149955806</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1764149955806</updated>
+      <workItem from="1764149956757" duration="18207000" />
+      <workItem from="1764246453777" duration="7560000" />
+      <workItem from="1764288953648" duration="35409000" />
+      <workItem from="1764378577806" duration="36458000" />
+      <workItem from="1764466698296" duration="35752000" />
+      <workItem from="1764550924759" duration="21399000" />
+      <workItem from="1764639203013" duration="10296000" />
+      <workItem from="1764724011940" duration="25680000" />
+      <workItem from="1764839774647" duration="8195000" />
+      <workItem from="1764911915205" duration="27551000" />
+      <workItem from="1764980029434" duration="21362000" />
+      <workItem from="1765009753742" duration="20142000" />
+      <workItem from="1765070496954" duration="26723000" />
+      <workItem from="1765157886647" duration="15391000" />
+      <workItem from="1765178617957" duration="16561000" />
+      <workItem from="1765241882040" duration="30143000" />
+      <workItem from="1765330093169" duration="7600000" />
+      <workItem from="1765448818040" duration="4593000" />
+      <workItem from="1765503885700" duration="4002000" />
+      <workItem from="1765684072764" duration="6054000" />
+      <workItem from="1765805438058" duration="14000" />
+      <workItem from="1780907457728" duration="6171000" />
+      <workItem from="1780923475349" duration="3768000" />
+      <workItem from="1781336906132" duration="1895000" />
+      <workItem from="1781534323257" duration="1154000" />
+      <workItem from="1781586201400" duration="97000" />
+      <workItem from="1781588629564" duration="14411000" />
+      <workItem from="1781663103936" duration="1495000" />
+    </task>
+    <task id="LOCAL-00001" summary="init">
+      <option name="closed" value="true" />
+      <created>1764153417882</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1764153417882</updated>
+    </task>
+    <task id="LOCAL-00002" summary="init">
+      <option name="closed" value="true" />
+      <created>1764154837020</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1764154837020</updated>
+    </task>
+    <task id="LOCAL-00003" summary="init">
+      <option name="closed" value="true" />
+      <created>1764154951420</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1764154951420</updated>
+    </task>
+    <task id="LOCAL-00004" summary="init">
+      <option name="closed" value="true" />
+      <created>1764155089594</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1764155089594</updated>
+    </task>
+    <task id="LOCAL-00005" summary="基本功能实现">
+      <option name="closed" value="true" />
+      <created>1765076978844</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1765076978844</updated>
+    </task>
+    <task id="LOCAL-00006" summary="modelfactory基本实现">
+      <option name="closed" value="true" />
+      <created>1765095488078</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1765095488078</updated>
+    </task>
+    <task id="LOCAL-00007" summary="modelfactory基本实现">
+      <option name="closed" value="true" />
+      <created>1765095595155</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1765095595155</updated>
+    </task>
+    <task id="LOCAL-00008" summary="modelfactory基本实现">
+      <option name="closed" value="true" />
+      <created>1765095692495</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1765095692495</updated>
+    </task>
+    <task id="LOCAL-00009" summary="MainAiService优化">
+      <option name="closed" value="true" />
+      <created>1765102388853</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1765102388853</updated>
+    </task>
+    <task id="LOCAL-00010" summary="工厂模式实现多模型切换">
+      <option name="closed" value="true" />
+      <created>1765272588196</created>
+      <option name="number" value="00010" />
+      <option name="presentableId" value="LOCAL-00010" />
+      <option name="project" value="LOCAL" />
+      <updated>1765272588196</updated>
+    </task>
+    <task id="LOCAL-00011" summary="实现Prompt管理 多模型切换优化">
+      <option name="closed" value="true" />
+      <created>1765506332588</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1765506332588</updated>
+    </task>
+    <task id="LOCAL-00012" summary="实现Prompt管理 多模型切换优化">
+      <option name="closed" value="true" />
+      <created>1765506373182</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1765506373182</updated>
+    </task>
+    <task id="LOCAL-00013" summary="模型热加载 重试与熔断降级">
+      <option name="closed" value="true" />
+      <created>1780921492491</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1780921492491</updated>
+    </task>
+    <task id="LOCAL-00014" summary="实现工单状态机 完善工单流转">
+      <option name="closed" value="true" />
+      <created>1780925504463</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1780925504463</updated>
+    </task>
+    <option name="localTasksCounter" value="15" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="RECENT_FILTERS">
+      <map>
+        <entry key="Branch">
+          <value>
+            <list>
+              <RecentGroup>
+                <option name="FILTER_VALUES">
+                  <option value="HEAD" />
+                </option>
+              </RecentGroup>
+              <RecentGroup>
+                <option name="FILTER_VALUES">
+                  <option value="master" />
+                </option>
+              </RecentGroup>
+            </list>
+          </value>
+        </entry>
+      </map>
+    </option>
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State>
+              <option name="CUSTOM_BOOLEAN_PROPERTIES">
+                <map>
+                  <entry key="Show.Git.Branches" value="true" />
+                </map>
+              </option>
+              <option name="FILTERS">
+                <map>
+                  <entry key="branch">
+                    <value>
+                      <list>
+                        <option value="HEAD" />
+                      </list>
+                    </value>
+                  </entry>
+                </map>
+              </option>
+              <option name="SHOW_DETAILS_IN_CHANGES" value="false" />
+            </State>
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="VcsManagerConfiguration">
+    <option name="ADD_EXTERNAL_FILES_SILENTLY" value="true" />
+    <MESSAGE value="init" />
+    <MESSAGE value="基本功能实现" />
+    <MESSAGE value="modelfactory基本实现" />
+    <MESSAGE value="MainAiService优化" />
+    <MESSAGE value="工厂模式实现多模型切换" />
+    <MESSAGE value="实现Prompt管理 多模型切换优化" />
+    <MESSAGE value="模型热加载 重试与熔断降级" />
+    <MESSAGE value="实现工单状态机 完善工单流转" />
+    <option name="LAST_COMMIT_MESSAGE" value="实现工单状态机 完善工单流转" />
+  </component>
+</project>
