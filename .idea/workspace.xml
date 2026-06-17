@@ -5,8 +5,10 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="0f85ce26-ca19-44e8-9c03-d5a7d8f75339" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources.local.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources.local.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/e8d6d23e-b94e-4671-aa84-baa47d59cc66.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources/e8d6d23e-b94e-4671-aa84-baa47d59cc66.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/smartticket/ai/utils/EmbeddingStoreIngestorUtils.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/smartticket/ai/utils/EmbeddingStoreIngestorUtils.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -29,9 +31,9 @@
   <component name="MavenRunner">
     <option name="vmOptions" value="-DarchetypeCatalog=internal" />
   </component>
-  <component name="ProjectColorInfo"><![CDATA[{
-  "associatedIndex": 0
-}]]></component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 0
+}</component>
   <component name="ProjectId" id="3FFIu8cIB4H89JnNu8PDnpU6tOn" />
   <component name="ProjectViewState">
     <option name="showLibraryContents" value="true" />
@@ -41,9 +43,9 @@
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "SHARE_PROJECT_CONFIGURATION_FILES": "true",
     "Spring Boot.Application.executor": "Run",
-    "git-widget-placeholder": "master",
+    "git-widget-placeholder": "feature/document-preprocessing",
     "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "D:/Learn/project/AiTicketSystem/frontend",
+    "last_opened_file_path": "C:/Users/ZSH/ensoai/workspaces/AiTicketSystem/feature/document-preprocessing",
     "node.js.detected.package.eslint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
@@ -52,7 +54,7 @@
     "project.structure.last.edited": "Modules",
     "project.structure.proportion": "0.15",
     "project.structure.side.proportion": "0.20114942",
-    "settings.editor.selected.configurable": "preferences.customizations",
+    "settings.editor.selected.configurable": "preferences.general",
     "ts.external.directory.path": "D:\\Java\\IntelliJ IDEA 2024.1\\plugins\\javascript-impl\\jsLanguageServicesImpl\\external",
     "vue.rearranger.settings.migration": "true"
   }
@@ -88,6 +90,7 @@
       <option name="presentableId" value="Default" />
       <updated>1781664610359</updated>
       <workItem from="1781664611393" duration="2394000" />
+      <workItem from="1781677075555" duration="8281000" />
     </task>
     <task id="LOCAL-00001" summary="refactor:重构git仓库为monorepo">
       <option name="closed" value="true" />
