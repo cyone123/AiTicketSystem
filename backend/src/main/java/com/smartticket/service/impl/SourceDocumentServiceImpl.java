@@ -1,9 +1,9 @@
 package com.smartticket.service.impl;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.smartticket.ai.utils.EmbeddingStoreIngestorUtils;
+import com.smartticket.constant.SourceDocumentStatus;
 import com.smartticket.dto.DocumentPageQueryDTO;
 import com.smartticket.entity.SourceDocument;
 import com.smartticket.exception.FileIsEmptyException;
@@ -67,7 +67,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
         try {
             file.transferTo(filePath.toFile());
             log.info("文档上传完成");
-            SourceDocument uploadedDocument = new SourceDocument(null, originalFilename, name, LocalDateTime.now(), 0);
+            SourceDocument uploadedDocument = new SourceDocument(null, originalFilename, name, LocalDateTime.now(), SourceDocumentStatus.UPLOADED);
             this.save(uploadedDocument);
             return SourceDocumentVO.builder()
                     .id(uploadedDocument.getId())
@@ -105,6 +105,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
 
     @Override
     public void delete(Integer documentId) {
+        ingestorUtils.deleteEmbeddings(documentId);
         sourceDocumentMapper.deleteById(documentId);
     }
 

@@ -4,7 +4,6 @@ import com.smartticket.entity.SourceDocument;
 import dev.langchain4j.data.document.Document;
 import dev.langchain4j.data.document.DocumentSplitter;
 import dev.langchain4j.data.document.Metadata;
-import dev.langchain4j.data.document.splitter.DocumentSplitters;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
@@ -54,7 +53,7 @@ public class DocumentPreprocessingService {
                 strategy.getChunkSize(), strategy.getOverlapSize());
 
         // 3. 文档切片
-        DocumentSplitter splitter = DocumentSplitters.recursive(
+        DocumentSplitter splitter = new PrioritySeparatorDocumentSplitter(
                 strategy.getChunkSize(),
                 strategy.getOverlapSize(),
                 strategy.getSeparators()
@@ -122,7 +121,7 @@ public class DocumentPreprocessingService {
             Metadata metadata = DocumentMetadataBuilder.build(sourceDocument, i, totalChunks);
 
             // 合并原有元数据
-            segment.metadata().toMap().forEach(metadata::put);
+            segment.metadata().toMap().forEach((key, value) -> putMetadataValue(metadata, key, value));
 
             TextSegment newSegment = TextSegment.from(segment.text(), metadata);
             result.add(newSegment);
@@ -142,5 +141,23 @@ public class DocumentPreprocessingService {
                         5000   // 最大5000字符
                 ))
                 .toList();
+    }
+
+    private void putMetadataValue(Metadata metadata, String key, Object value) {
+        if (value == null) {
+            metadata.put(key, "");
+        } else if (value instanceof Integer integer) {
+            metadata.put(key, integer);
+        } else if (value instanceof Long longValue) {
+            metadata.put(key, longValue);
+        } else if (value instanceof Float floatValue) {
+            metadata.put(key, floatValue);
+        } else if (value instanceof Double doubleValue) {
+            metadata.put(key, doubleValue);
+        } else if (value instanceof java.util.UUID uuid) {
+            metadata.put(key, uuid);
+        } else {
+            metadata.put(key, value.toString());
+        }
     }
 }

@@ -2,36 +2,28 @@ package com.smartticket.ai.utils;
 
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.smartticket.ai.preprocessor.DocumentPreprocessingService;
+import com.smartticket.constant.SourceDocumentStatus;
 import com.smartticket.entity.SourceDocument;
 import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.FileProperties;
 import dev.langchain4j.data.document.Document;
 import dev.langchain4j.data.document.DocumentParser;
-import dev.langchain4j.data.document.DocumentSplitter;
 import dev.langchain4j.data.document.loader.FileSystemDocumentLoader;
 import dev.langchain4j.data.document.parser.TextDocumentParser;
 import dev.langchain4j.data.document.parser.apache.pdfbox.ApachePdfBoxDocumentParser;
 import dev.langchain4j.data.document.parser.apache.poi.ApachePoiDocumentParser;
 import dev.langchain4j.data.document.parser.apache.tika.ApacheTikaDocumentParser;
-import dev.langchain4j.data.document.splitter.DocumentSplitters;
-import dev.langchain4j.data.embedding.Embedding;
-import dev.langchain4j.data.segment.TextSegment;
-import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.store.embedding.EmbeddingStoreIngestor;
+import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder;
 import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Optional;
 
 @Slf4j
 @Component
 public class EmbeddingStoreIngestorUtils {
-
-    @Resource
-    private EmbeddingModel embeddingModel;
 
     @Resource
     private PgVectorEmbeddingStore embeddingStore;
@@ -67,7 +59,8 @@ public class EmbeddingStoreIngestorUtils {
                     fileProperties.getLocation() + sourceDocument.getStorageName(),
                     documentParser
             );
-
+            //删除原文档向量（如果已有）
+            deleteEmbeddings(sourceDocument.getId());
             // 使用增强预处理服务（P0+P1功能）
             preprocessingService.ingestWithPreprocessing(document, sourceDocument);
 
@@ -75,7 +68,7 @@ public class EmbeddingStoreIngestorUtils {
             sourceDocumentMapper.update(
                     new UpdateWrapper<SourceDocument>()
                             .eq("id", sourceDocument.getId())
-                            .setSql("status = 2")
+                            .setSql("status", SourceDocumentStatus.READY)
             );
 
             log.info("文档处理完成: {}", sourceDocument.getTitle());
@@ -98,28 +91,11 @@ public class EmbeddingStoreIngestorUtils {
         };
     }
 
-    // ============= 以下为向后兼容的遗留方法 =============
-
-    /**
-     * @deprecated 使用 preprocessingService.ingestWithPreprocessing() 代替
-     */
-    @Deprecated
-    public void defaultIngest(Document document){
-        EmbeddingStoreIngestor defaultEmbeddingStoreIngestor = EmbeddingStoreIngestor.builder()
-                .embeddingModel(embeddingModel)
-                .embeddingStore(embeddingStore)
-                .build();
-        defaultEmbeddingStoreIngestor.ingest(document);
+    public void deleteEmbeddings(Integer documentId) {
+        if (documentId == null) {
+            return;
+        }
+        embeddingStore.removeAll(MetadataFilterBuilder.metadataKey("source_doc_id").isEqualTo(documentId));
     }
 
-    /**
-     * @deprecated 使用 preprocessingService.ingestWithPreprocessing() 代替
-     */
-    @Deprecated
-    public void customIngest(Document document, int segmentCharSize, int overlapCharSize){
-        DocumentSplitter documentSplitter = DocumentSplitters.recursive(segmentCharSize, overlapCharSize);
-        List<TextSegment> textSegments = documentSplitter.split(document);
-        List<Embedding> embeddings = embeddingModel.embedAll(textSegments).content();
-        embeddingStore.addAll(embeddings, textSegments);
-    }
 }

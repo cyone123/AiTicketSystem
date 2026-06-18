@@ -39,7 +39,7 @@ class TextCleanerTest {
 
     @Test
     void testNormalizeQuotes() {
-        String input = "'单引号' "中文引号" 《书名号》";
+        String input = "'单引号' \"中文引号\" 《书名号》";
         String result = textCleaner.normalize(input);
 
         assertTrue(result.contains("'单引号'"));

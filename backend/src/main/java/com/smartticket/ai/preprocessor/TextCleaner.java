@@ -16,11 +16,12 @@ public class TextCleaner {
     // 预编译正则表达式以提升性能
     private static final Pattern PAGE_NUMBER_PATTERN = Pattern.compile("页码：\\d+|第\\s*\\d+\\s*页");
     private static final Pattern URL_PATTERN = Pattern.compile("https?://\\S+");
-    private static final Pattern EXCESS_WHITESPACE_PATTERN = Pattern.compile("\\s{3,}");
+    private static final Pattern EXCESS_HORIZONTAL_WHITESPACE_PATTERN = Pattern.compile("[ \\t\\x0B\\f\\r]{3,}");
     private static final Pattern CONTROL_CHAR_PATTERN = Pattern.compile("[\\x00-\\x1F\\x7F]");
-    private static final Pattern QUOTES_PATTERN = Pattern.compile("[''`]");
-    private static final Pattern CN_QUOTES_PATTERN = Pattern.compile("[""《》]");
-    private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
+    private static final Pattern QUOTES_PATTERN = Pattern.compile("['`]");
+    private static final Pattern CN_QUOTES_PATTERN = Pattern.compile("[\"“”《》]");
+    private static final Pattern HORIZONTAL_WHITESPACE_PATTERN = Pattern.compile("[ \\t\\x0B\\f\\r]+");
+    private static final Pattern EXCESS_BLANK_LINES_PATTERN = Pattern.compile("\\n{3,}");
 
     /**
      * 完整清洗流程
@@ -54,11 +55,14 @@ public class TextCleaner {
         // 2. 去除或替换URL（保留[链接]占位符）
         text = URL_PATTERN.matcher(text).replaceAll("[链接]");
 
-        // 3. 去除多余空白（3个及以上连续空格）
-        text = EXCESS_WHITESPACE_PATTERN.matcher(text).replaceAll(" ");
+        // 3. 去除多余横向空白，保留换行供后续按段落切片
+        text = EXCESS_HORIZONTAL_WHITESPACE_PATTERN.matcher(text).replaceAll(" ");
 
-        // 4. 去除控制字符
-        text = CONTROL_CHAR_PATTERN.matcher(text).replaceAll("");
+        // 4. 去除控制字符，但保留换行和制表符
+        text = CONTROL_CHAR_PATTERN.matcher(text).replaceAll(matchResult -> {
+            String value = matchResult.group();
+            return "\n".equals(value) || "\t".equals(value) ? value : "";
+        });
 
         return text;
     }
@@ -79,8 +83,9 @@ public class TextCleaner {
         // 2. 统一引号（中文）
         text = CN_QUOTES_PATTERN.matcher(text).replaceAll("\"");
 
-        // 3. 空白规范化（多个空格/制表符/换行 → 单个空格）
-        text = WHITESPACE_PATTERN.matcher(text).replaceAll(" ");
+        // 3. 空白规范化，保留段落边界
+        text = HORIZONTAL_WHITESPACE_PATTERN.matcher(text).replaceAll(" ");
+        text = EXCESS_BLANK_LINES_PATTERN.matcher(text).replaceAll("\n\n");
 
         // 4. 去除首尾空白
         text = text.trim();
