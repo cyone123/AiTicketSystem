@@ -1,6 +1,7 @@
 package com.smartticket.ai.preprocessor;
 
 import com.smartticket.entity.SourceDocument;
+import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
 import dev.langchain4j.data.document.Document;
 import dev.langchain4j.data.document.DocumentSplitter;
 import dev.langchain4j.data.document.Metadata;
@@ -32,12 +33,32 @@ public class DocumentPreprocessingService {
     @Resource
     private PgVectorEmbeddingStore embeddingStore;
 
+    @Resource
+    private ElasticsearchChunkIndexService elasticsearchChunkIndexService;
+
     /**
      * 完整的文档预处理+入库流程
      * @param document LangChain4j Document对象
      * @param sourceDocument 数据库实体（用于元数据）
      */
     public void ingestWithPreprocessing(Document document, SourceDocument sourceDocument) {
+        List<TextSegment> qualitySegments = preprocess(document, sourceDocument);
+
+        // 批量嵌入并存储到 PgVector，再同步写入 BM25 索引。
+        if (!qualitySegments.isEmpty()) {
+            List<Embedding> embeddings = embeddingModel.embedAll(qualitySegments).content();
+            embeddingStore.addAll(embeddings, qualitySegments);
+            elasticsearchChunkIndexService.indexSegments(sourceDocument, qualitySegments);
+            log.info("成功写入知识库索引，共 {} 条记录", embeddings.size());
+        } else {
+            log.warn("没有有效的文本片段可以入库");
+        }
+    }
+
+    /**
+     * 生成规范化 chunk 列表，供向量索引和 BM25 索引复用。
+     */
+    public List<TextSegment> preprocess(Document document, SourceDocument sourceDocument) {
         log.info("开始预处理文档: {}", sourceDocument.getTitle());
 
         // 1. 文本清洗
@@ -76,15 +97,7 @@ public class DocumentPreprocessingService {
         // 6. 质量过滤
         List<TextSegment> qualitySegments = filterByQuality(uniqueSegments);
         log.info("质量过滤后保留 {} 个片段", qualitySegments.size());
-
-        // 7. 批量嵌入并存储
-        if (!qualitySegments.isEmpty()) {
-            List<Embedding> embeddings = embeddingModel.embedAll(qualitySegments).content();
-            embeddingStore.addAll(embeddings, qualitySegments);
-            log.info("成功写入向量库，共 {} 条记录", embeddings.size());
-        } else {
-            log.warn("没有有效的文本片段可以入库");
-        }
+        return qualitySegments;
     }
 
     /**

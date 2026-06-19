@@ -1,0 +1,252 @@
+package com.smartticket.ai.elasticsearch;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartticket.entity.SourceDocument;
+import com.smartticket.properties.ElasticsearchProperties;
+import dev.langchain4j.data.segment.TextSegment;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Slf4j
+@Service
+public class ElasticsearchChunkIndexService {
+
+    private static final MediaType NDJSON = MediaType.parseMediaType("application/x-ndjson");
+
+    private final ElasticsearchProperties properties;
+    private final ObjectMapper objectMapper;
+    private final RestClient restClient;
+
+    public ElasticsearchChunkIndexService(ElasticsearchProperties properties, ObjectMapper objectMapper) {
+        this.properties = properties;
+        this.objectMapper = objectMapper;
+        this.restClient = buildClient(properties);
+    }
+
+    @PostConstruct
+    public void validateConfiguration() {
+        if (!properties.isEnabled()) {
+            log.info("Elasticsearch BM25 retrieval is disabled");
+            return;
+        }
+        if (!StringUtils.hasText(properties.getBaseUrl())) {
+            log.warn("Elasticsearch is enabled but rag.elasticsearch.base-url is empty");
+        }
+        if (!StringUtils.hasText(properties.getIndexName())) {
+            log.warn("Elasticsearch is enabled but rag.elasticsearch.index-name is empty");
+        }
+    }
+
+    public void ensureIndex() {
+        if (!properties.isEnabled()) {
+            return;
+        }
+        try {
+            restClient.get()
+                    .uri("/{index}", properties.getIndexName())
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() != 404) {
+                throw e;
+            }
+            log.info("Creating Elasticsearch RAG chunk index: {}", properties.getIndexName());
+            restClient.put()
+                    .uri("/{index}", properties.getIndexName())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(indexDefinition())
+                    .retrieve()
+                    .toBodilessEntity();
+        }
+    }
+
+    public void indexSegments(SourceDocument sourceDocument, List<TextSegment> segments) {
+        if (!properties.isEnabled() || segments.isEmpty()) {
+            return;
+        }
+        ensureIndex();
+        List<ElasticsearchChunkDocument> documents = segments.stream()
+                .map(segment -> ElasticsearchChunkDocument.fromSegment(sourceDocument, segment))
+                .toList();
+        bulkUpsert(documents);
+    }
+
+    public void bulkUpsert(List<ElasticsearchChunkDocument> documents) {
+        if (!properties.isEnabled() || documents.isEmpty()) {
+            return;
+        }
+        StringBuilder body = new StringBuilder();
+        for (ElasticsearchChunkDocument document : documents) {
+            body.append(toJson(Map.of("index", Map.of(
+                    "_index", properties.getIndexName(),
+                    "_id", document.getId()
+            )))).append('\n');
+            body.append(toJson(document.toSource())).append('\n');
+        }
+
+        restClient.post()
+                .uri("/_bulk?refresh=true")
+                .contentType(NDJSON)
+                .body(body.toString())
+                .retrieve()
+                .toBodilessEntity();
+        log.info("Indexed {} chunks into Elasticsearch index {}", documents.size(), properties.getIndexName());
+    }
+
+    public List<ElasticsearchChunkDocument> search(String query, int maxResults) {
+        if (!properties.isEnabled() || !StringUtils.hasText(query) || maxResults <= 0) {
+            return List.of();
+        }
+        ensureIndex();
+        Map<String, Object> request = Map.of(
+                "size", maxResults,
+                "query", Map.of("match", Map.of("text", Map.of("query", query)))
+        );
+
+        Map<String, Object> response = restClient.post()
+                .uri("/{index}/_search", properties.getIndexName())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {
+                });
+
+        return parseHits(response);
+    }
+
+    public void deleteBySourceDocumentId(Integer documentId) {
+        if (!properties.isEnabled() || documentId == null) {
+            return;
+        }
+        ensureIndex();
+        restClient.post()
+                .uri("/{index}/_delete_by_query?refresh=true&conflicts=proceed", properties.getIndexName())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(deleteBySourceDocumentRequest(documentId))
+                .retrieve()
+                .toBodilessEntity();
+        log.info("Deleted Elasticsearch chunks for source_doc_id={}", documentId);
+    }
+
+    private RestClient buildClient(ElasticsearchProperties properties) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        int timeoutSeconds = properties.getTimeoutSeconds() == null ? 5 : properties.getTimeoutSeconds();
+        int timeoutMillis = (int) Duration.ofSeconds(timeoutSeconds).toMillis();
+        requestFactory.setConnectTimeout(timeoutMillis);
+        requestFactory.setReadTimeout(timeoutMillis);
+
+        RestClient.Builder builder = RestClient.builder()
+                .baseUrl(properties.getBaseUrl())
+                .requestFactory(requestFactory);
+
+        if (StringUtils.hasText(properties.getUsername())) {
+            String token = Base64.getEncoder().encodeToString(
+                    (properties.getUsername() + ":" + nullToEmpty(properties.getPassword()))
+                            .getBytes(StandardCharsets.UTF_8)
+            );
+            builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Basic " + token);
+        }
+
+        return builder.build();
+    }
+
+    Map<String, Object> indexDefinition() {
+        Map<String, Object> textMapping = new LinkedHashMap<>();
+        textMapping.put("type", "text");
+        textMapping.put("analyzer", properties.getAnalyzer());
+
+        Map<String, Object> propertiesMapping = new LinkedHashMap<>();
+        propertiesMapping.put("text", textMapping);
+        propertiesMapping.put("source_doc_id", Map.of("type", "keyword"));
+        propertiesMapping.put("title", Map.of("type", "keyword"));
+        propertiesMapping.put("storage_name", Map.of("type", "keyword"));
+        propertiesMapping.put("chunk_index", Map.of("type", "keyword"));
+        propertiesMapping.put("total_chunks", Map.of("type", "keyword"));
+        propertiesMapping.put("file_type", Map.of("type", "keyword"));
+        propertiesMapping.put("created_at", Map.of("type", "keyword"));
+
+        return Map.of("mappings", Map.of("properties", propertiesMapping));
+    }
+
+    Map<String, Object> deleteBySourceDocumentRequest(Integer documentId) {
+        return Map.of(
+                "query", Map.of("term", Map.of("source_doc_id", documentId.toString()))
+        );
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ElasticsearchChunkDocument> parseHits(Map<String, Object> response) {
+        if (response == null) {
+            return List.of();
+        }
+        Object hitsObject = response.get("hits");
+        if (!(hitsObject instanceof Map<?, ?> hitsMap)) {
+            return List.of();
+        }
+        Object itemsObject = hitsMap.get("hits");
+        if (!(itemsObject instanceof List<?> items)) {
+            return List.of();
+        }
+
+        List<ElasticsearchChunkDocument> documents = new ArrayList<>();
+        for (Object item : items) {
+            if (!(item instanceof Map<?, ?> itemMap)) {
+                continue;
+            }
+            Object sourceObject = itemMap.get("_source");
+            if (!(sourceObject instanceof Map<?, ?> source)) {
+                continue;
+            }
+            documents.add(ElasticsearchChunkDocument.builder()
+                    .id(asString(itemMap.get("_id")))
+                    .score(asDouble(itemMap.get("_score")))
+                    .text(asString(source.get("text")))
+                    .sourceDocId(asString(source.get("source_doc_id")))
+                    .title(asString(source.get("title")))
+                    .storageName(asString(source.get("storage_name")))
+                    .chunkIndex(asString(source.get("chunk_index")))
+                    .totalChunks(asString(source.get("total_chunks")))
+                    .fileType(asString(source.get("file_type")))
+                    .createdAt(asString(source.get("created_at")))
+                    .build());
+        }
+        return documents;
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to serialize Elasticsearch request", e);
+        }
+    }
+
+    private static String asString(Object value) {
+        return value == null ? "" : value.toString();
+    }
+
+    private static Double asDouble(Object value) {
+        return value instanceof Number number ? number.doubleValue() : null;
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+}

@@ -1,6 +1,7 @@
 package com.smartticket.ai.utils;
 
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
 import com.smartticket.ai.preprocessor.DocumentPreprocessingService;
 import com.smartticket.constant.SourceDocumentStatus;
 import com.smartticket.entity.SourceDocument;
@@ -37,6 +38,9 @@ public class EmbeddingStoreIngestorUtils {
     @Resource
     private DocumentPreprocessingService preprocessingService;
 
+    @Resource
+    private ElasticsearchChunkIndexService elasticsearchChunkIndexService;
+
     /**
      * 文档入库主方法（使用增强预处理）
      * @param sourceDocument 源文档实体
@@ -68,7 +72,7 @@ public class EmbeddingStoreIngestorUtils {
             sourceDocumentMapper.update(
                     new UpdateWrapper<SourceDocument>()
                             .eq("id", sourceDocument.getId())
-                            .setSql("status", SourceDocumentStatus.READY)
+                            .set("status", SourceDocumentStatus.READY)
             );
 
             log.info("文档处理完成: {}", sourceDocument.getTitle());
@@ -95,7 +99,8 @@ public class EmbeddingStoreIngestorUtils {
         if (documentId == null) {
             return;
         }
-        embeddingStore.removeAll(MetadataFilterBuilder.metadataKey("source_doc_id").isEqualTo(documentId));
+        embeddingStore.removeAll(MetadataFilterBuilder.metadataKey("source_doc_id").isEqualTo(documentId.toString()));
+        elasticsearchChunkIndexService.deleteBySourceDocumentId(documentId);
     }
 
 }

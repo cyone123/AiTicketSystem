@@ -1,7 +1,13 @@
 package com.smartticket.ai.config;
 
 import com.smartticket.properties.EmbeddingStoreProperties;
-import dev.langchain4j.data.document.DocumentTransformer;
+import com.smartticket.ai.aggregator.ResilientContentAggregator;
+import com.smartticket.ai.aggregator.RrfContentAggregator;
+import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
+import com.smartticket.ai.retriever.ElasticsearchBm25ContentRetriever;
+import com.smartticket.ai.retriever.LoggingContentRetriever;
+import com.smartticket.properties.HybridRetrievalProperties;
+import com.smartticket.properties.RerankerProperties;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.cohere.CohereScoringModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
@@ -20,17 +26,20 @@ import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever;
 import dev.langchain4j.rag.content.retriever.WebSearchContentRetriever;
 import dev.langchain4j.rag.query.Query;
 import dev.langchain4j.rag.query.router.DefaultQueryRouter;
-import dev.langchain4j.rag.query.router.LanguageModelQueryRouter;
 import dev.langchain4j.rag.query.router.QueryRouter;
 import dev.langchain4j.rag.query.transformer.CompressingQueryTransformer;
 import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import dev.langchain4j.web.search.searchapi.SearchApiWebSearchEngine;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.util.StringUtils;
 
 import java.util.*;
 
+@Slf4j
 @Configuration
 public class RagConfiguration {
 
@@ -41,6 +50,10 @@ public class RagConfiguration {
     private EmbeddingStoreProperties storeProperties;
     @Resource
     private OpenAiChatModel chatModel;
+    @Resource
+    private HybridRetrievalProperties hybridRetrievalProperties;
+    @Resource
+    private RerankerProperties rerankerProperties;
 
     @Bean
     public PgVectorEmbeddingStore pgVectorEmbeddingStore(){
@@ -55,9 +68,21 @@ public class RagConfiguration {
                 .build();
     }
 
-    @Bean
-    public ContentRetriever contentRetriever(PgVectorEmbeddingStore embeddingStore) {
-        return EmbeddingStoreContentRetriever.builder().embeddingModel(embeddingModel).embeddingStore(embeddingStore).minScore(0.8).maxResults(3).build();
+    @Bean("vectorContentRetriever")
+    public ContentRetriever vectorContentRetriever(PgVectorEmbeddingStore embeddingStore) {
+        ContentRetriever retriever = EmbeddingStoreContentRetriever.builder()
+                .embeddingModel(embeddingModel)
+                .embeddingStore(embeddingStore)
+                .minScore(hybridRetrievalProperties.getVectorMinScore())
+                .maxResults(hybridRetrievalProperties.getVectorMaxResults())
+                .build();
+        return new LoggingContentRetriever("Vector", retriever);
+    }
+
+    @Bean("bm25ContentRetriever")
+    public ContentRetriever bm25ContentRetriever(ElasticsearchChunkIndexService chunkIndexService) {
+        return new LoggingContentRetriever("BM25",
+                new ElasticsearchBm25ContentRetriever(chunkIndexService, hybridRetrievalProperties));
     }
 
     @Bean
@@ -66,23 +91,37 @@ public class RagConfiguration {
         return WebSearchContentRetriever.builder().webSearchEngine(webSearchEngine).build();
     }
 
-/*    @Bean
+    @Bean
     public ContentAggregator contentAggregator() {
-        ScoringModel scoringModel = CohereScoringModel.builder()
-                .apiKey("XVjCaEcaNkYhgDuqp5Ns8o2QbCjzlSY80ZRTW1we")
-                .modelName("rerank-v3.5")
-                .build();
-        return ReRankingContentAggregator.builder()
-                .scoringModel(scoringModel)
-                .minScore(0.8)
-                .build();
-    }*/
+        ContentAggregator rrfAggregator = new RrfContentAggregator(
+                hybridRetrievalProperties.getRrfK(),
+                hybridRetrievalProperties.getFinalMaxResults()
+        );
+
+        ContentAggregator rerankingAggregator = null;
+        if (rerankerProperties.isEnabled()) {
+            if (!"cohere".equalsIgnoreCase(rerankerProperties.getProvider())) {
+                log.warn("Unsupported reranker provider: {}", rerankerProperties.getProvider());
+            } else if (!StringUtils.hasText(rerankerProperties.getApiKey())) {
+                log.warn("Reranker is enabled but rag.reranker.api-key is empty");
+            } else {
+                ScoringModel scoringModel = CohereScoringModel.builder()
+                        .apiKey(rerankerProperties.getApiKey())
+                        .modelName(rerankerProperties.getModelName())
+                        .build();
+                rerankingAggregator = ReRankingContentAggregator.builder()
+                        .scoringModel(scoringModel)
+                        .minScore(rerankerProperties.getMinScore())
+                        .build();
+            }
+        }
+
+        return new ResilientContentAggregator(rrfAggregator, rerankingAggregator, hybridRetrievalProperties);
+    }
 
     @Bean
-    public QueryRouter queryRouter(ContentRetriever contentRetriever){
-        Map<ContentRetriever, String> retrieverToDescription = new HashMap<>();
-        retrieverToDescription.put(contentRetriever, "常熟理工学院（已更名苏州工学院）学生手册");
-        LanguageModelQueryRouter  languageModelQueryRouter = new LanguageModelQueryRouter(chatModel, retrieverToDescription);
+    public QueryRouter queryRouter(@Qualifier("vectorContentRetriever") ContentRetriever vectorContentRetriever,
+                                   @Qualifier("bm25ContentRetriever") ContentRetriever bm25ContentRetriever){
         QueryRouter queryRouter = new QueryRouter(){
 
             private final PromptTemplate PROMPT_TEMPLATE = PromptTemplate.from(
@@ -95,13 +134,12 @@ public class RagConfiguration {
             public Collection<ContentRetriever> route(Query query) {
                 Prompt prompt = PROMPT_TEMPLATE.apply(query.text());
                 AiMessage aiMessage = chatModel.chat(prompt.toUserMessage()).aiMessage();
-                System.out.println("路由信息：" + aiMessage.text());
+                log.info("Knowledge-base route decision: {}", aiMessage.text());
                 if (aiMessage.text().contains("否")) {
                     return Collections.emptyList();
                 }
-                Collection<ContentRetriever> contentRetrievers = languageModelQueryRouter.route(query);
-                System.out.println("llm路由出来的contentnretrievers" + contentRetrievers.toString());
-                return contentRetrievers;
+                log.info("Knowledge-base route accepted, using vector and BM25 retrievers");
+                return List.of(vectorContentRetriever, bm25ContentRetriever);
             }
         };
 
@@ -110,22 +148,19 @@ public class RagConfiguration {
 
     @Bean
     public RetrievalAugmentor retrievalAugmentor(QueryRouter queryRouter,
-                                                 ContentRetriever contentRetriever,
-                                                 ContentInjector contentInjector
-                                                 /*ContentAggregator contentAggregator*/){
+                                                 ContentInjector contentInjector,
+                                                 ContentAggregator contentAggregator){
         CompressingQueryTransformer compressingQueryTransformer = new CompressingQueryTransformer(chatModel);
         return DefaultRetrievalAugmentor.builder()
                 .queryTransformer(compressingQueryTransformer)
                 .queryRouter(queryRouter)
-                .contentRetriever(contentRetriever)
-//                .contentAggregator(contentAggregator)
+                .contentAggregator(contentAggregator)
                 .contentInjector(contentInjector)
                 .build();
     }
 
     @Bean
-    public RetrievalAugmentor webSearchRetrievalAugmentor(ContentRetriever webSearchContentRetriever,
-                                                          ContentRetriever contentRetriever,
+    public RetrievalAugmentor webSearchRetrievalAugmentor(@Qualifier("webSearchContentRetriever") ContentRetriever webSearchContentRetriever,
                                                           ContentInjector contentInjector){
         CompressingQueryTransformer compressingQueryTransformer = new CompressingQueryTransformer(chatModel);
 

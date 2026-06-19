@@ -45,3 +45,26 @@ embedding-store:
   database: postgres
   dimension: 3072
   table: handbook
+rag:
+  elasticsearch:
+    enabled: true
+    base-url: http://localhost:9200
+    username:
+    password:
+    index-name: smartticket-rag-chunks
+    timeout-seconds: 5
+    analyzer: standard
+  hybrid:
+    vector-max-results: 8
+    vector-min-score: 0.0
+    bm25-max-results: 8
+    final-max-results: 5
+    rrf-k: 60
+    elasticsearch-failure-mode: DEGRADE
+    reranker-failure-mode: DEGRADE
+  reranker:
+    enabled: false
+    provider: cohere
+    api-key: ${COHERE_API_KEY:}
+    model-name: rerank-v3.5
+    min-score: 0.0
