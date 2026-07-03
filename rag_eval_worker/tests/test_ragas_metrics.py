@@ -1,0 +1,95 @@
+import pytest
+
+from rag_eval_worker.config import RagEvalConfigError, WorkerConfig, evaluator_snapshot, validate_ragas_config
+from rag_eval_worker.ragas_metrics import compute_optional_ragas_metrics
+
+
+def configured_worker() -> WorkerConfig:
+    return WorkerConfig(
+        ragas_judge_base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+        ragas_judge_api_key="judge-secret",
+        ragas_embedding_base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+        ragas_embedding_api_key="embedding-secret",
+    )
+
+
+def test_validate_ragas_config_reports_missing_without_secret():
+    with pytest.raises(RagEvalConfigError) as exc:
+        validate_ragas_config(WorkerConfig(ragas_judge_api_key="super-secret"))
+    message = str(exc.value)
+    assert "RAGAS_JUDGE_BASE_URL" in message
+    assert "super-secret" not in message
+
+
+def test_evaluator_snapshot_redacts_keys():
+    snapshot = evaluator_snapshot(configured_worker())
+    assert snapshot["judgeModel"] == "qwen-plus"
+    assert snapshot["embeddingModel"] == "text-embedding-v4"
+    assert snapshot["judgeBaseUrlHost"] == "dashscope.aliyuncs.com"
+    assert "judge-secret" not in str(snapshot)
+    assert "embedding-secret" not in str(snapshot)
+
+
+def test_compute_ragas_metrics_success_with_contexts():
+    case = {
+        "question": "学生请假需要哪些步骤？",
+        "expectedAnswer": "需要申请、审批、返校销假。",
+        "expectedRoute": "LOCAL_KB",
+    }
+    evaluation = {
+        "answer": "学生请假要先申请，经审批后执行，返校后销假。",
+        "finalContexts": [{"text": "学生请假流程包括申请、审批、返校销假。"}],
+    }
+
+    def runner(_case, _evaluation, _config, include_context_metrics):
+        assert include_context_metrics is True
+        return {
+            "faithfulness": 0.9,
+            "llm_context_recall": 0.8,
+            "factual_correctness": 0.7,
+            "semantic_similarity": 0.9,
+        }
+
+    metrics = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    assert metrics["ragas_error"] == 0.0
+    assert metrics["faithfulness"] == 0.9
+    assert metrics["ragas_context_recall"] == 0.8
+    assert metrics["answer_correctness"] == pytest.approx(0.75)
+
+
+def test_no_answer_case_skips_context_metrics():
+    case = {
+        "question": "今天午餐有什么菜？",
+        "expectedAnswer": "知识库不包含实时食堂菜单，应说明无法确认。",
+        "expectedRoute": "NO_ANSWER",
+    }
+    evaluation = {"answer": "我无法从本地知识库确认今天午餐菜单。"}
+
+    def runner(_case, _evaluation, _config, include_context_metrics):
+        assert include_context_metrics is False
+        return {"factual_correctness": 1.0, "semantic_similarity": 0.8}
+
+    metrics = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    assert "faithfulness" not in metrics
+    assert "ragas_context_recall" not in metrics
+    assert metrics["answer_correctness"] == pytest.approx(0.95)
+
+
+def test_case_ragas_exception_isolated():
+    case = {
+        "question": "学生请假需要哪些步骤？",
+        "expectedAnswer": "需要申请、审批、返校销假。",
+        "expectedRoute": "LOCAL_KB",
+    }
+    evaluation = {
+        "answer": "学生请假要先申请。",
+        "finalContexts": [{"text": "学生请假流程包括申请、审批、返校销假。"}],
+    }
+
+    def runner(*_args):
+        raise RuntimeError("judge failed with Bearer secret-token")
+
+    metrics = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    assert metrics["ragas_error"] == 1.0
+    assert "Bearer" not in metrics["ragas_error_message"]
+    assert "secret-token" not in metrics["ragas_error_message"]

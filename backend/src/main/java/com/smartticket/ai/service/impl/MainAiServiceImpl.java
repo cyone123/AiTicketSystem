@@ -2,9 +2,14 @@ package com.smartticket.ai.service.impl;
 
 import com.smartticket.ai.resilience.ResilientChatExecutor;
 import com.smartticket.ai.service.MainAiService;
+import com.smartticket.ai.trace.RagTraceCollector;
+import com.smartticket.ai.trace.RagTraceContext;
 import com.smartticket.ai.utils.StreamAlreadyStartedException;
 import com.smartticket.aspect.pointcut.AiMessagePointcut;
+import com.smartticket.constant.RagEvaluationConstants;
 import com.smartticket.factory.AiModelFactory;
+import com.smartticket.service.impl.RagTracePersistenceService;
+import com.smartticket.vo.RagEvalStructuredResponseVO;
 import dev.langchain4j.data.message.*;
 import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
@@ -18,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -36,6 +42,8 @@ public class MainAiServiceImpl implements MainAiService {
     private AiModelFactory aiModelFactory;
     @Resource
     private ResilientChatExecutor resilientChatExecutor;
+    @Resource
+    private RagTracePersistenceService ragTracePersistenceService;
 
     /**
      * 无状态对话方法：模型由 modelId 解析，弹性能力（重试 + 熔断 + 降级）在流式调用处叠加。
@@ -43,14 +51,23 @@ public class MainAiServiceImpl implements MainAiService {
     @Override
     public Flux<String> chat(String memoryId, String userMessage, String systemPrompt,
                              String modelId, RetrievalAugmentor retrievalAugmentor) {
+        long startedAt = System.currentTimeMillis();
+        RagTraceCollector traceCollector = RagTraceContext.start();
+        initializeTrace(memoryId, userMessage, modelId, traceCollector, RagEvaluationConstants.TRACE_ONLINE);
         StreamingChatModel model = aiModelFactory.getModel(modelId);
 
         //从chatMemory获取上下文消息
         List<ChatMessage> messages = getAndAddChatMessages(memoryId, userMessage, systemPrompt);
+        traceCollector.setMessageIndex(currentAiMessageIndex(messages));
 
         UserMessage inputMessage = UserMessage.from(TextContent.from(userMessage));
         //获取检索增强的消息
-        ChatMessage augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages, retrievalAugmentor);
+        ChatMessage augmentMessage;
+        try {
+            augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages, retrievalAugmentor);
+        } finally {
+            RagTraceContext.clear();
+        }
 
         messages.add(augmentMessage);
 
@@ -59,7 +76,7 @@ public class MainAiServiceImpl implements MainAiService {
         /* 拼完整文本（给落库用）*/
         StringBuilder aiMessage = new StringBuilder();
 
-        Flux<String> flux = streamWithFallback(modelId, model, messages);
+        Flux<String> flux = streamWithFallback(modelId, model, messages, traceCollector);
 
         return flux.doOnNext(chunk -> {
                     if (chunk.startsWith("__TOKEN_USAGE__")) {
@@ -69,8 +86,19 @@ public class MainAiServiceImpl implements MainAiService {
                     }
                 })
                 .filter(chunk -> !chunk.startsWith("__TOKEN_USAGE__"))
-                .doOnComplete(() -> aiMessagePointcut.aiStreamDone(memoryId, aiMessage.toString(), tokenUsage.get()))
-                .doOnError(e -> log.error("流式传输最终失败: memoryId={}", memoryId, e));
+                .doOnComplete(() -> {
+                    traceCollector.setAnswerPreview(aiMessage.toString());
+                    traceCollector.setTokenUsage(tokenUsage.get());
+                    traceCollector.setLatencyMs(System.currentTimeMillis() - startedAt);
+                    ragTracePersistenceService.persistAsync(traceCollector);
+                    aiMessagePointcut.aiStreamDone(memoryId, aiMessage.toString(), tokenUsage.get());
+                })
+                .doOnError(e -> {
+                    traceCollector.setErrorMessage(e.toString());
+                    traceCollector.setLatencyMs(System.currentTimeMillis() - startedAt);
+                    ragTracePersistenceService.persistAsync(traceCollector);
+                    log.error("流式传输最终失败: memoryId={}", memoryId, e);
+                });
     }
 
     /**
@@ -79,7 +107,8 @@ public class MainAiServiceImpl implements MainAiService {
      * 主模型经「重试 + 熔断」后仍失败（含熔断打开的快速失败）时，自动降级到默认模型重试一次。
      * 两种情况不降级：1) 请求的本就是默认模型；2) 流已开始输出（降级会导致内容重复）。
      */
-    private Flux<String> streamWithFallback(String modelId, StreamingChatModel primary, List<ChatMessage> messages) {
+    private Flux<String> streamWithFallback(String modelId, StreamingChatModel primary, List<ChatMessage> messages,
+                                            RagTraceCollector traceCollector) {
         Flux<String> primaryFlux = resilientChatExecutor.execute(modelId, primary, messages);
         if (DEFAULT_MODEL_ID.equals(modelId)) {
             return primaryFlux;
@@ -89,6 +118,7 @@ public class MainAiServiceImpl implements MainAiService {
                 return Flux.error(e);
             }
             log.warn("模型[{}]调用失败，自动降级到默认模型，原因={}", modelId, e.toString());
+            traceCollector.setFallbackModelId(DEFAULT_MODEL_ID);
             StreamingChatModel fallback = aiModelFactory.getModel(DEFAULT_MODEL_ID);
             return resilientChatExecutor.execute(DEFAULT_MODEL_ID, fallback, messages);
         });
@@ -114,5 +144,89 @@ public class MainAiServiceImpl implements MainAiService {
         AugmentationRequest augmentationRequest = new AugmentationRequest(inputMessage, Metadata.from(inputMessage, memoryId, messages));
         AugmentationResult augmentationResult = retrievalAugmentor.augment(augmentationRequest);
         return augmentationResult.chatMessage();
+    }
+
+    public RagEvalStructuredResponseVO evaluateStructured(String question, String systemPrompt,
+                                                          String modelId, RetrievalAugmentor retrievalAugmentor) {
+        long startedAt = System.currentTimeMillis();
+        String memoryId = "0:rag-eval-" + java.util.UUID.randomUUID();
+        RagTraceCollector traceCollector = RagTraceContext.start();
+        initializeTrace(memoryId, question, modelId, traceCollector, RagEvaluationConstants.TRACE_EVALUATION);
+        traceCollector.setMessageIndex(0);
+
+        AtomicLong tokenUsage = new AtomicLong(-1);
+        StringBuilder answer = new StringBuilder();
+
+        try {
+            StreamingChatModel model = aiModelFactory.getModel(modelId);
+            List<ChatMessage> messages = new ArrayList<>();
+            messages.add(SystemMessage.from(systemPrompt));
+            UserMessage inputMessage = UserMessage.from(TextContent.from(question));
+            messages.add(inputMessage);
+            ChatMessage augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages, retrievalAugmentor);
+            messages.add(augmentMessage);
+            RagTraceContext.clear();
+
+            streamWithFallback(modelId, model, messages, traceCollector)
+                    .doOnNext(chunk -> {
+                        if (chunk.startsWith("__TOKEN_USAGE__")) {
+                            tokenUsage.set(Long.parseLong(chunk.substring(15)));
+                        } else {
+                            answer.append(chunk);
+                        }
+                    })
+                    .blockLast();
+
+            traceCollector.setAnswerPreview(answer.toString());
+            traceCollector.setTokenUsage(tokenUsage.get());
+            traceCollector.setLatencyMs(System.currentTimeMillis() - startedAt);
+            Long traceId = ragTracePersistenceService.persistNow(traceCollector).getId();
+            return structuredResponse(answer.toString(), traceCollector, traceId, null);
+        } catch (Exception e) {
+            RagTraceContext.clear();
+            traceCollector.setErrorMessage(e.toString());
+            traceCollector.setLatencyMs(System.currentTimeMillis() - startedAt);
+            Long traceId = ragTracePersistenceService.persistNow(traceCollector).getId();
+            return structuredResponse(answer.toString(), traceCollector, traceId, e.toString());
+        }
+    }
+
+    private void initializeTrace(String memoryId, String userMessage, String modelId,
+                                 RagTraceCollector traceCollector, String traceType) {
+        traceCollector.setTraceType(traceType);
+        traceCollector.setQuestion(userMessage);
+        traceCollector.setModelId(modelId);
+        int separator = memoryId == null ? -1 : memoryId.indexOf(":");
+        if (separator > 0) {
+            try {
+                traceCollector.setUserId(Long.valueOf(memoryId.substring(0, separator)));
+            } catch (NumberFormatException ignored) {
+                traceCollector.setUserId(null);
+            }
+            traceCollector.setSessionId(memoryId.substring(separator + 1));
+        }
+    }
+
+    private int currentAiMessageIndex(List<ChatMessage> messages) {
+        return (int) messages.stream().filter(msg -> msg instanceof UserMessage).count() - 1;
+    }
+
+    private RagEvalStructuredResponseVO structuredResponse(String answer, RagTraceCollector traceCollector,
+                                                           Long traceId, String errorMessage) {
+        return RagEvalStructuredResponseVO.builder()
+                .answer(answer)
+                .traceId(traceId)
+                .requestId(traceCollector.getRequestId())
+                .routeDecision(traceCollector.getRouteDecision())
+                .retrievedChunkIds(traceCollector.retrievedChunkIdsJson())
+                .finalChunkIds(traceCollector.finalChunkIdsJson())
+                .retrievedContexts(traceCollector.getRetrievedContexts())
+                .finalContexts(traceCollector.getFinalContexts())
+                .modelId(traceCollector.getModelId())
+                .fallbackModelId(traceCollector.getFallbackModelId())
+                .tokenUsage(traceCollector.getTokenUsage())
+                .latencyMs(traceCollector.getLatencyMs())
+                .errorMessage(errorMessage)
+                .build();
     }
 }

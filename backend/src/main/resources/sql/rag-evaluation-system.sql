@@ -1,0 +1,117 @@
+-- RAG evaluation system migration.
+-- Run this after the hybrid retrieval migration when enabling evaluation features.
+
+create table if not exists rag_eval_dataset (
+    id bigint primary key auto_increment,
+    name varchar(128) not null,
+    description varchar(1000) null,
+    version int not null default 1,
+    status varchar(32) not null default 'ACTIVE',
+    owner_id bigint null,
+    create_time datetime not null,
+    update_time datetime not null,
+    unique key uk_rag_eval_dataset_name_version (name, version),
+    index idx_rag_eval_dataset_status (status)
+) comment 'RAG评估数据集';
+
+create table if not exists rag_eval_case (
+    id bigint primary key auto_increment,
+    dataset_id bigint not null,
+    question text not null,
+    expected_answer text null,
+    expected_route varchar(32) not null default 'LOCAL_KB',
+    expected_source_doc_ids text null comment 'JSON array of source document ids',
+    expected_chunk_ids text null comment 'JSON array of source_doc_id:chunk_index identifiers',
+    category varchar(64) null,
+    difficulty varchar(32) null,
+    tags varchar(500) null,
+    enabled tinyint(1) not null default 1,
+    review_status varchar(32) not null default 'READY',
+    create_time datetime not null,
+    update_time datetime not null,
+    index idx_rag_eval_case_dataset (dataset_id),
+    index idx_rag_eval_case_route (expected_route),
+    index idx_rag_eval_case_enabled (enabled),
+    index idx_rag_eval_case_review (review_status)
+) comment 'RAG评估样例';
+
+create table if not exists rag_eval_run (
+    id bigint primary key auto_increment,
+    dataset_id bigint not null,
+    dataset_version int not null,
+    name varchar(128) null,
+    status varchar(32) not null default 'PENDING',
+    model_id varchar(128) not null,
+    prompt_snapshot text null,
+    retrieval_config_snapshot text null,
+    evaluator_config_snapshot text null,
+    worker_id varchar(128) null,
+    worker_version varchar(64) null,
+    baseline_run_id bigint null,
+    aggregate_metrics text null comment 'JSON object',
+    threshold_result text null comment 'JSON object',
+    error_message varchar(1000) null,
+    started_at datetime null,
+    finished_at datetime null,
+    create_time datetime not null,
+    update_time datetime not null,
+    index idx_rag_eval_run_dataset (dataset_id),
+    index idx_rag_eval_run_status (status),
+    index idx_rag_eval_run_baseline (baseline_run_id)
+) comment 'RAG评估运行';
+
+create table if not exists rag_eval_case_result (
+    id bigint primary key auto_increment,
+    run_id bigint not null,
+    case_id bigint not null,
+    trace_id bigint null,
+    answer mediumtext null,
+    metrics text null comment 'JSON object',
+    pass_flag tinyint(1) null,
+    latency_ms bigint null,
+    token_usage bigint null,
+    route_decision varchar(32) null,
+    retrieved_chunk_ids text null comment 'JSON array',
+    final_chunk_ids text null comment 'JSON array',
+    error_message varchar(1000) null,
+    review_status varchar(32) not null default 'PENDING',
+    create_time datetime not null,
+    update_time datetime not null,
+    unique key uk_rag_eval_case_result_run_case (run_id, case_id),
+    index idx_rag_eval_case_result_run (run_id),
+    index idx_rag_eval_case_result_case (case_id),
+    index idx_rag_eval_case_result_trace (trace_id),
+    index idx_rag_eval_case_result_pass (pass_flag)
+) comment 'RAG评估单样例结果';
+
+create table if not exists rag_trace (
+    id bigint primary key auto_increment,
+    request_id varchar(64) not null,
+    trace_type varchar(32) not null default 'ONLINE',
+    user_id bigint null,
+    session_id varchar(128) null,
+    message_index int null,
+    question text null,
+    answer_preview varchar(1000) null,
+    route_decision varchar(32) null,
+    transformed_query varchar(1000) null,
+    vector_hits text null comment 'JSON array',
+    bm25_hits text null comment 'JSON array',
+    fused_hits text null comment 'JSON array',
+    final_chunk_ids text null comment 'JSON array',
+    rerank_scores text null comment 'JSON object',
+    model_id varchar(128) null,
+    fallback_model_id varchar(128) null,
+    latency_ms bigint null,
+    token_usage bigint null,
+    feedback varchar(32) null,
+    error_message varchar(1000) null,
+    sampled tinyint(1) not null default 1,
+    evaluation_linked tinyint(1) not null default 0,
+    create_time datetime not null,
+    unique key uk_rag_trace_request_id (request_id),
+    index idx_rag_trace_user_session (user_id, session_id),
+    index idx_rag_trace_type_time (trace_type, create_time),
+    index idx_rag_trace_feedback (feedback),
+    index idx_rag_trace_eval_linked (evaluation_linked)
+) comment 'RAG链路追踪';

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.smartticket.entity.MessageFeedback;
 import com.smartticket.mapper.MessageFeedbackMapper;
 import com.smartticket.service.IMessageFeedbackService;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,6 +15,9 @@ import java.util.stream.Collectors;
 @Service
 public class MessageFeedbackServiceImpl extends ServiceImpl<MessageFeedbackMapper, MessageFeedback> implements IMessageFeedbackService {
 
+    @Resource
+    private RagTraceServiceImpl ragTraceService;
+
     @Override
     public void feedback(Long userId, String sessionId, int messageIndex, String feedback) {
         this.update(new UpdateWrapper<MessageFeedback>()
@@ -21,6 +25,7 @@ public class MessageFeedbackServiceImpl extends ServiceImpl<MessageFeedbackMappe
                     .eq("session_id",sessionId)
                     .eq("message_index", messageIndex)
                     .set("feedback", feedback));
+        ragTraceService.linkFeedback(sessionId, messageIndex, feedback);
     }
 
     @Override

@@ -16,7 +16,7 @@
         </el-menu-item>
         <el-sub-menu index="3">
           <template #title>我的账户</template>
-          <el-menu-item index="3-1" @click="handleCommand('login')" v-if="!userStore.userInfo.token">登录</el-menu-item>
+          <el-menu-item index="3-1" @click="handleCommand('login')" v-if="!userStore.userInfo?.token">登录</el-menu-item>
           <el-menu-item index="3-1" @click="logout" v-else>退出登录</el-menu-item>
           <el-menu-item index="3-2" @click="handleCommand('admin')">进入后台</el-menu-item>
         </el-sub-menu>
@@ -35,7 +35,7 @@ const router = useRouter();
 const userStore = useUserStore();
 
 const handleCommand = (cmd) => {
-  router.push(`/${cmd}`) 
+  router.push(`/${cmd}`)
 };
 
 const logout = () => {

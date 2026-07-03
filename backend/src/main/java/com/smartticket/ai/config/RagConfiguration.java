@@ -6,6 +6,9 @@ import com.smartticket.ai.aggregator.RrfContentAggregator;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
 import com.smartticket.ai.retriever.ElasticsearchBm25ContentRetriever;
 import com.smartticket.ai.retriever.LoggingContentRetriever;
+import com.smartticket.ai.trace.RagTraceCollector;
+import com.smartticket.ai.trace.RagTraceContext;
+import com.smartticket.constant.RagEvaluationConstants;
 import com.smartticket.properties.HybridRetrievalProperties;
 import com.smartticket.properties.RerankerProperties;
 import dev.langchain4j.data.message.AiMessage;
@@ -135,8 +138,15 @@ public class RagConfiguration {
                 Prompt prompt = PROMPT_TEMPLATE.apply(query.text());
                 AiMessage aiMessage = chatModel.chat(prompt.toUserMessage()).aiMessage();
                 log.info("Knowledge-base route decision: {}", aiMessage.text());
+                RagTraceCollector collector = RagTraceContext.current();
                 if (aiMessage.text().contains("否")) {
+                    if (collector != null) {
+                        collector.setRouteDecision(RagEvaluationConstants.ROUTE_NO_ANSWER);
+                    }
                     return Collections.emptyList();
+                }
+                if (collector != null) {
+                    collector.setRouteDecision(RagEvaluationConstants.ROUTE_LOCAL_KB);
                 }
                 log.info("Knowledge-base route accepted, using vector and BM25 retrievers");
                 return List.of(vectorContentRetriever, bm25ContentRetriever);

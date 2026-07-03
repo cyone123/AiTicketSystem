@@ -11,6 +11,7 @@ import SessionManagement from '@/views/Dashboard/components/SessionManagement.vu
 import StatisticsDashboard from '@/views/Dashboard/components/StatisticsDashboard.vue'
 import ModelManagement from '@/views/Dashboard/components/ModelManagement.vue'
 import PromptManagement from '@/views/Dashboard/components/PromptManagement.vue'
+import RagEvaluation from '@/views/Dashboard/components/RagEvaluation.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -66,6 +67,11 @@ const router = createRouter({
         path: 'prompt',
         component: PromptManagement,
         meta: { title: '模型管理' }
+      },
+      {
+        path: 'rag-evaluation',
+        component: RagEvaluation,
+        meta: { title: 'RAG评估' }
       }
     ]
   }
@@ -76,7 +82,7 @@ const router = createRouter({
 
 router.beforeEach((to, from) => {
   const userStore = useUserStore()
-  if (to.meta.requiresAuth && userStore.userInfo.role != 'admin') {
+  if (to.meta.requiresAuth && userStore.userInfo?.role != 'admin') {
     return {
       path: '/login',
       // 保存我们所在的位置，以便以后再来

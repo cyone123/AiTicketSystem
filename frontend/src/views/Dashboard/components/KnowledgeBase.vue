@@ -9,7 +9,7 @@
             :on-success="handleUploadSuccess"
             :on-error="handleUploadError"
             :show-file-list="false"
-            :headers="{ Authorization: userStore.userInfo.token }"
+            :headers="{ Authorization: userStore.userInfo?.token }"
             accept=".pdf,.doc,.docx,.txt"
           >
             <el-button type="primary" :icon="Upload">上传新文档</el-button>

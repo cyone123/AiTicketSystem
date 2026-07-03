@@ -47,11 +47,14 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
 
     @Resource
     private SourceDocumentMapper sourceDocumentMapper;
+    @Resource
+    private RagEvalDatasetServiceImpl ragEvalDatasetService;
 
     @Override
     public void ingest(Integer documentId) {
         SourceDocument sourceDocument = this.query().eq("id", documentId).one();
         ingestorUtils.ingest(sourceDocument);
+        ragEvalDatasetService.markCasesReviewNeededBySourceDocument(Long.valueOf(documentId));
     }
 
     @Override
@@ -105,6 +108,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
 
     @Override
     public void delete(Integer documentId) {
+        ragEvalDatasetService.markCasesReviewNeededBySourceDocument(Long.valueOf(documentId));
         ingestorUtils.deleteEmbeddings(documentId);
         sourceDocumentMapper.deleteById(documentId);
     }

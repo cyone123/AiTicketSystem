@@ -41,6 +41,11 @@
             <template #title>提示词管理</template>
           </el-menu-item>
 
+          <el-menu-item index="/admin/rag-evaluation">
+            <el-icon><DataAnalysis /></el-icon>
+            <template #title>RAG评估</template>
+          </el-menu-item>
+
           <el-menu-item index="/admin/statistics">
             <el-icon><DataLine /></el-icon>
             <template #title>数据统计</template>
@@ -60,7 +65,7 @@
             <el-dropdown>
               <span class="el-dropdown-link">
                 <el-avatar :size="30" icon="UserFilled" />
-                {{ userStore.userInfo.username }}
+                {{ userStore.userInfo?.username }}
                 <el-icon class="el-icon--right"><arrow-down /></el-icon>
               </span>
               <template #dropdown>
@@ -87,7 +92,7 @@ import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/userStore';
 import {
-  Setting, Reading, Tickets, Management, ChatDotRound, ArrowDown, ArrowLeft, DataLine, Cpu
+  Setting, Reading, Tickets, Management, ChatDotRound, ArrowDown, ArrowLeft, DataLine, Cpu, DataAnalysis
 } from '@element-plus/icons-vue';
 
 const route = useRoute();

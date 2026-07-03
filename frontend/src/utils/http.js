@@ -1,6 +1,9 @@
 import axios from 'axios'
 import { useUserStore } from '@/stores/userStore'
 import router from '@/router'
+import { ElMessage } from 'element-plus'
+
+let redirectingToLogin = false
 
 const httpInstance = axios.create({
     baseURL: '/api',
@@ -9,7 +12,7 @@ const httpInstance = axios.create({
 
 httpInstance.interceptors.request.use(config => {
     const userStore = useUserStore()
-    const token = userStore.userInfo.token
+    const token = userStore.userInfo?.token
     if (token) {
         config.headers.Authorization = token
     }
@@ -18,14 +21,23 @@ httpInstance.interceptors.request.use(config => {
 
 httpInstance.interceptors.response.use(res => res.data, e => {
     if (e.response === undefined) {
-        console.log("服务器无响应")
-        return
+        ElMessage({ type: 'warning', message: '服务器无响应' })
+        return Promise.reject(e)
     }
     const userStore = useUserStore()
-    ElMessage({ type: 'warning', message: e.response.data.message })
+    const message = e.response.data?.message || '请求失败，请稍后重试'
+    ElMessage({ type: 'warning', message })
     if (e.response.status === 401) {
         userStore.clearUserInfo()
-        router.push('/login')
+        if (!redirectingToLogin && router.currentRoute.value.path !== '/login') {
+            redirectingToLogin = true
+            router.replace({
+                path: '/login',
+                query: { redirect: router.currentRoute.value.fullPath }
+            }).finally(() => {
+                redirectingToLogin = false
+            })
+        }
     }
     return Promise.reject(e)
 })

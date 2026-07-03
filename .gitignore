@@ -70,4 +70,10 @@ coverage
 # Vitest
 __screenshots__/
 
+# Python
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.venv
+
 .codex/*

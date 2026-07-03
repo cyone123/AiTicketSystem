@@ -71,7 +71,7 @@ public class ChunkingStrategy {
      * 文本文档策略：标准chunk
      */
     public static ChunkingStrategy forText() {
-        return new ChunkingStrategy(500, 50, CHINESE_SEPARATORS);
+        return new ChunkingStrategy(100, 20, CHINESE_SEPARATORS);
     }
 
     /**

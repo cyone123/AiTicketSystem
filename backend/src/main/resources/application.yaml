@@ -5,15 +5,15 @@ langchain4j:
     streaming-chat-model:
       api-key: REDACTED_API_KEY
       base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
-      model-name: qwen3.6-max-preview
+      model-name: qwen3.6-flash-2026-04-16
     chat-model:
       api-key: REDACTED_API_KEY
       base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
-      model-name: qwen3.6-max-preview
+      model-name: qwen3.6-flash-2026-04-16
     embedding-model:
       api-key: REDACTED_API_KEY
       base-url: https://api.pie-xian.com/v1
-      model-name: gemini-embedding-2-preview
+      model-name: baai/bge-m3
       max-segments-per-batch: 10
 spring:
   datasource:
@@ -43,11 +43,11 @@ embedding-store:
   user: postgres
   port: 5432
   database: postgres
-  dimension: 3072
+  dimension: 1024
   table: handbook
 rag:
   elasticsearch:
-    enabled: true
+    enabled: false
     base-url: http://localhost:9200
     username:
     password:
@@ -68,3 +68,26 @@ rag:
     api-key: ${COHERE_API_KEY:}
     model-name: rerank-v3.5
     min-score: 0.0
+  evaluation:
+    enabled: true
+    trace:
+      enabled: true
+      sample-rate: 1.0
+      retention-days: 30
+      max-question-chars: 1000
+      max-answer-preview-chars: 1000
+      max-query-chars: 1000
+    worker:
+      token: ${RAG_EVAL_WORKER_TOKEN:dev-rag-eval-worker-token}
+      claim-limit: 1
+    evaluator:
+      provider: ragas
+      judge-model: default
+      worker-version: local-dev
+    thresholds:
+      hit-at-k: 0.8
+      context-recall: 0.7
+      faithfulness: 0.75
+      answer-correctness: 0.7
+      route-accuracy: 0.9
+      max-latency-ms: 30000

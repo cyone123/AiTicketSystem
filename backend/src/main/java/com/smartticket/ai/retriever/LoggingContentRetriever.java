@@ -1,5 +1,7 @@
 package com.smartticket.ai.retriever;
 
+import com.smartticket.ai.trace.RagTraceCollector;
+import com.smartticket.ai.trace.RagTraceContext;
 import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.query.Query;
@@ -21,6 +23,10 @@ public class LoggingContentRetriever implements ContentRetriever {
     @Override
     public List<Content> retrieve(Query query) {
         List<Content> contents = delegate.retrieve(query);
+        RagTraceCollector collector = RagTraceContext.current();
+        if (collector != null) {
+            collector.recordRetrieverHits(name, query.text(), contents);
+        }
         log.info("{} retriever returned {} hits", name, contents.size());
         return contents;
     }

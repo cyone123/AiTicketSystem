@@ -1,5 +1,7 @@
 package com.smartticket.ai.aggregator;
 
+import com.smartticket.ai.trace.RagTraceCollector;
+import com.smartticket.ai.trace.RagTraceContext;
 import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.content.aggregator.ContentAggregator;
 import dev.langchain4j.rag.query.Query;
@@ -50,6 +52,10 @@ public class RrfContentAggregator implements ContentAggregator {
                 .map(RankedContent::content)
                 .toList();
 
+        RagTraceCollector collector = RagTraceContext.current();
+        if (collector != null) {
+            collector.recordFusedHits(fused);
+        }
         log.info("RRF fused {} unique candidates into {} final candidates",
                 rankedByChunk.size(), fused.size());
         log.debug("RRF selected chunk ids: {}", selectedChunkIds(fused));

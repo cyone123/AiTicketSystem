@@ -1,0 +1,152 @@
+package com.smartticket.ai.trace;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartticket.vo.RagEvalContextVO;
+import dev.langchain4j.rag.content.Content;
+import lombok.Data;
+import org.springframework.util.StringUtils;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Data
+public class RagTraceCollector {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    private final String requestId = UUID.randomUUID().toString();
+    private String traceType = "ONLINE";
+    private Long userId;
+    private String sessionId;
+    private Integer messageIndex;
+    private String question;
+    private String answerPreview;
+    private String routeDecision;
+    private String transformedQuery;
+    private String modelId;
+    private String fallbackModelId;
+    private Long latencyMs;
+    private Long tokenUsage;
+    private String errorMessage;
+    private final List<Map<String, Object>> vectorHits = new ArrayList<>();
+    private final List<Map<String, Object>> bm25Hits = new ArrayList<>();
+    private final List<Map<String, Object>> fusedHits = new ArrayList<>();
+    private final List<String> finalChunkIds = new ArrayList<>();
+    private final List<RagEvalContextVO> retrievedContexts = new ArrayList<>();
+    private final List<RagEvalContextVO> finalContexts = new ArrayList<>();
+    private final Map<String, Object> rerankScores = new LinkedHashMap<>();
+
+    public void recordRetrieverHits(String retrieverName, String query, List<Content> contents) {
+        if (StringUtils.hasText(query)) {
+            transformedQuery = query;
+        }
+        String normalizedRetriever = normalizedRetrieverName(retrieverName);
+        List<Map<String, Object>> target = "BM25".equals(normalizedRetriever) ? bm25Hits : vectorHits;
+        target.clear();
+        retrievedContexts.removeIf(context -> normalizedRetriever.equals(context.getRetriever()));
+        for (int i = 0; i < contents.size(); i++) {
+            Content content = contents.get(i);
+            String chunkId = chunkKey(content);
+            Map<String, Object> hit = new LinkedHashMap<>();
+            hit.put("rank", i + 1);
+            hit.put("chunkId", chunkId);
+            target.add(hit);
+            retrievedContexts.add(contextVO(i + 1, content, chunkId, normalizedRetriever));
+        }
+    }
+
+    public void recordFusedHits(List<Content> contents) {
+        fusedHits.clear();
+        finalChunkIds.clear();
+        finalContexts.clear();
+        for (int i = 0; i < contents.size(); i++) {
+            Content content = contents.get(i);
+            String chunkId = chunkKey(content);
+            Map<String, Object> hit = new LinkedHashMap<>();
+            hit.put("rank", i + 1);
+            hit.put("chunkId", chunkId);
+            fusedHits.add(hit);
+            finalChunkIds.add(chunkId);
+            finalContexts.add(contextVO(i + 1, content, chunkId, "FINAL"));
+        }
+    }
+
+    public void recordFinalChunks(List<Content> contents) {
+        finalChunkIds.clear();
+        finalContexts.clear();
+        for (int i = 0; i < contents.size(); i++) {
+            Content content = contents.get(i);
+            String chunkId = chunkKey(content);
+            finalChunkIds.add(chunkId);
+            finalContexts.add(contextVO(i + 1, content, chunkId, "FINAL"));
+        }
+    }
+
+    public String vectorHitsJson() {
+        return toJson(vectorHits);
+    }
+
+    public String bm25HitsJson() {
+        return toJson(bm25Hits);
+    }
+
+    public String fusedHitsJson() {
+        return toJson(fusedHits);
+    }
+
+    public String finalChunkIdsJson() {
+        return toJson(finalChunkIds);
+    }
+
+    public String rerankScoresJson() {
+        return toJson(rerankScores);
+    }
+
+    public String retrievedChunkIdsJson() {
+        List<String> ids = new ArrayList<>();
+        vectorHits.forEach(hit -> ids.add(String.valueOf(hit.get("chunkId"))));
+        bm25Hits.forEach(hit -> ids.add(String.valueOf(hit.get("chunkId"))));
+        return toJson(ids);
+    }
+
+    private String normalizedRetrieverName(String retrieverName) {
+        if ("BM25".equalsIgnoreCase(retrieverName)) {
+            return "BM25";
+        }
+        return StringUtils.hasText(retrieverName) ? retrieverName.toUpperCase() : "VECTOR";
+    }
+
+    private RagEvalContextVO contextVO(int rank, Content content, String chunkId, String retriever) {
+        String sourceDocId = content.textSegment().metadata().getString("source_doc_id");
+        String chunkIndex = content.textSegment().metadata().getString("chunk_index");
+        return RagEvalContextVO.builder()
+                .rank(rank)
+                .chunkId(chunkId)
+                .text(content.textSegment().text())
+                .sourceDocId(sourceDocId)
+                .chunkIndex(chunkIndex)
+                .retriever(retriever)
+                .build();
+    }
+
+    public static String chunkKey(Content content) {
+        String sourceDocId = content.textSegment().metadata().getString("source_doc_id");
+        String chunkIndex = content.textSegment().metadata().getString("chunk_index");
+        if (sourceDocId != null && chunkIndex != null) {
+            return sourceDocId + ":" + chunkIndex;
+        }
+        return Integer.toHexString(content.textSegment().text().hashCode());
+    }
+
+    private String toJson(Object value) {
+        try {
+            return OBJECT_MAPPER.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            return "[]";
+        }
+    }
+}

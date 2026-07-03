@@ -1,0 +1,57 @@
+# RAG Evaluation Worker
+
+Python sidecar worker for AiTicketSystem RAG evaluation runs.
+
+## Local Setup
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r rag_eval_worker/requirements.txt
+```
+
+## Configuration
+
+Environment variables:
+
+- `RAG_EVAL_BACKEND_URL`: backend base URL, default `http://localhost:8080`
+- `RAG_EVAL_WORKER_TOKEN`: worker token, must match `rag.evaluation.worker.token`
+- `RAG_EVAL_WORKER_ID`: worker instance id, default `local-worker`
+- `RAG_EVAL_WORKER_VERSION`: worker version string, default `local-dev`
+- `RAG_EVAL_ENABLE_RAGAS`: set to `true` to run optional RAGAS metrics
+- `RAGAS_JUDGE_BASE_URL`: OpenAI-compatible judge base URL
+- `RAGAS_JUDGE_API_KEY`: judge API key
+- `RAGAS_JUDGE_MODEL`: judge model, default `qwen-plus`
+- `RAGAS_EMBEDDING_BASE_URL`: OpenAI-compatible embedding base URL
+- `RAGAS_EMBEDDING_API_KEY`: embedding API key
+- `RAGAS_EMBEDDING_MODEL`: embedding model, default `text-embedding-v4`
+- `RAGAS_METRICS`: comma-separated metrics, default `faithfulness,answer_correctness,context_recall`
+- `RAGAS_LANGUAGE`: judge language hint, default `zh`
+- `RAGAS_TIMEOUT_SECONDS`: judge request timeout, default `120`
+- `RAGAS_REQUIRED`: fail the whole run when RAGAS config is missing, default `true`
+
+DashScope-compatible PowerShell example:
+
+```powershell
+$env:RAG_EVAL_ENABLE_RAGAS="true"
+$env:RAGAS_JUDGE_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"
+$env:RAGAS_JUDGE_API_KEY="<your-key>"
+$env:RAGAS_JUDGE_MODEL="qwen-plus"
+$env:RAGAS_EMBEDDING_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"
+$env:RAGAS_EMBEDDING_API_KEY="<your-key>"
+$env:RAGAS_EMBEDDING_MODEL="text-embedding-v4"
+```
+
+## Run Once
+
+```bash
+python -m rag_eval_worker.worker --once
+```
+
+The admin dashboard creates a pending evaluation run. This worker claims that run, calls the backend structured evaluation endpoint, computes deterministic metrics plus RAGAS judge metrics, publishes results, and completes the run. No extra manual Python scoring step is needed after the worker is running.
+
+## Tests
+
+```bash
+pytest rag_eval_worker/tests
+```

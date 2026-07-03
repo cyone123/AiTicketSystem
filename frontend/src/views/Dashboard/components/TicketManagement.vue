@@ -147,7 +147,7 @@ onMounted(() => {
   fetchTickets();
 });
 
-const currentUserId = () => userStore.userInfo.userId || userStore.userInfo.id;
+const currentUserId = () => userStore.userInfo?.userId || userStore.userInfo?.id;
 
 const fetchTickets = async () => {
   const pageSizeDTO = {

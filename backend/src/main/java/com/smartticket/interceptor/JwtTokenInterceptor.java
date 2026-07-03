@@ -31,6 +31,8 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
         } catch (Exception e) {
             System.out.println(e.getMessage());
             response.setStatus(401);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"code\":0,\"message\":\"登录已过期，请重新登录\"}");
             return false;
         }
 

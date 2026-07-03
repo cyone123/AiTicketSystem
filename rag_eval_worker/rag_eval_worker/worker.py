@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+from typing import Any
+
+from .client import BackendClient
+from .config import RagEvalConfigError, evaluator_snapshot, load_config, validate_ragas_config
+from .metrics import aggregate_metrics, compute_case_metrics, route_aware_pass, threshold_result
+from .ragas_metrics import compute_optional_ragas_metrics
+
+LOG = logging.getLogger("rag_eval_worker")
+
+DEFAULT_THRESHOLDS = {
+    "hit_at_k": 0.8,
+    "context_recall": 0.7,
+    "faithfulness": 0.75,
+    "answer_correctness": 0.70,
+    "ragas_context_recall": 0.70,
+    "route_accuracy": 0.9,
+    "max_latency_ms": 30000.0,
+}
+
+
+def run_once(client: BackendClient) -> bool:
+    run = client.claim_run()
+    if not run:
+        LOG.info("No pending RAG evaluation runs")
+        return False
+
+    run_id = int(run["id"])
+    model_id = run["modelId"]
+    metrics_by_case: list[dict[str, Any]] = []
+    try:
+        if client.config.enable_ragas and client.config.ragas_required:
+            validate_ragas_config(client.config)
+        cases = client.load_cases(run_id)
+        LOG.info("Claimed run %s with %s cases", run_id, len(cases))
+        for case in cases:
+            evaluation = client.evaluate_case(case, model_id)
+            metric_result = compute_case_metrics(case, evaluation)
+            optional_metrics = compute_optional_ragas_metrics(case, evaluation, client.config)
+            metrics = {**metric_result.metrics, **optional_metrics}
+            pass_flag = route_aware_pass(case, metrics, DEFAULT_THRESHOLDS)
+            metrics_by_case.append(metrics)
+            client.publish_result(
+                {
+                    "runId": run_id,
+                    "caseId": case["id"],
+                    "traceId": evaluation.get("traceId"),
+                    "answer": evaluation.get("answer"),
+                    "metrics": json.dumps(metrics, ensure_ascii=False, sort_keys=True),
+                    "passFlag": pass_flag,
+                    "latencyMs": evaluation.get("latencyMs"),
+                    "tokenUsage": evaluation.get("tokenUsage"),
+                    "routeDecision": evaluation.get("routeDecision"),
+                    "retrievedChunkIds": evaluation.get("retrievedChunkIds"),
+                    "finalChunkIds": evaluation.get("finalChunkIds"),
+                    "errorMessage": evaluation.get("errorMessage"),
+                    "reviewStatus": "PENDING",
+                }
+            )
+        aggregate = aggregate_metrics(metrics_by_case)
+        client.complete_run(run_id, aggregate, threshold_result(aggregate, DEFAULT_THRESHOLDS), evaluator_snapshot(client.config))
+        LOG.info("Completed run %s", run_id)
+        return True
+    except RagEvalConfigError as exc:
+        LOG.exception("Run %s failed because RAGAS is not configured", run_id)
+        client.fail_run(run_id, str(exc))
+        return False
+    except Exception as exc:
+        LOG.exception("Run %s failed", run_id)
+        client.fail_run(run_id, str(exc))
+        return False
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--once", action="store_true", help="Claim and process at most one run")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    client = BackendClient(load_config())
+    if args.once:
+        run_once(client)
+    else:
+        while True:
+            processed = run_once(client)
+            if not processed:
+                break
+
+
+if __name__ == "__main__":
+    main()

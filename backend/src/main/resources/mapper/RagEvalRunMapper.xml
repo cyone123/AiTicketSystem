@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.smartticket.mapper.RagEvalRunMapper">
+    <update id="claimPendingRun">
+        update rag_eval_run
+        set status = 'RUNNING',
+            worker_id = #{workerId},
+            worker_version = #{workerVersion},
+            started_at = now(),
+            update_time = now()
+        where id = #{runId}
+          and status = 'PENDING'
+    </update>
+</mapper>

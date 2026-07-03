@@ -148,7 +148,7 @@ const currentSessionId = ref('0');
 
 // --- 侧边栏事件处理 ---
 const getHistorySessions = async () => {
-  uesrId.value = userStore.userInfo.userId
+  uesrId.value = userStore.userInfo?.userId
   const res = await getHistorySessionsAPI(uesrId.value)
   historySessions.value = res.data
 }
@@ -255,7 +255,7 @@ const sendMessage = async () => {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': userStore.userInfo.token
+        'Authorization': userStore.userInfo?.token
       }
     });
   } else {
@@ -263,7 +263,7 @@ const sendMessage = async () => {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': userStore.userInfo.token
+        'Authorization': userStore.userInfo?.token
       }
     });
   }

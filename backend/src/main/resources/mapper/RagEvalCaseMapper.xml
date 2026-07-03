@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.smartticket.mapper.RagEvalCaseMapper">
+    <update id="markReviewNeededBySourceDocument">
+        update rag_eval_case
+        set review_status = 'REVIEW_NEEDED',
+            update_time = now()
+        where expected_source_doc_ids like concat('%', #{sourceDocId}, '%')
+           or expected_chunk_ids like concat('%', #{sourceDocId}, ':%')
+    </update>
+</mapper>
