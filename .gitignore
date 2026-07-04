@@ -76,4 +76,8 @@ __pycache__/
 *.py[cod]
 .venv
 
-.codex/*
+.codex/**
+openspec/**
+
+# Local application config with real credentials
+backend/src/main/resources/application.yaml

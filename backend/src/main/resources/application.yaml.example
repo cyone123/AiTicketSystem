@@ -1,0 +1,99 @@
+server:
+  port: 8080
+
+langchain4j:
+  open-ai:
+    streaming-chat-model:
+      api-key: ${DEFAULT_LLM_API_KEY:your-api-key}
+      base-url: ${DEFAULT_LLM_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      model-name: ${DEFAULT_LLM_MODEL_NAME:qwen-plus}
+    chat-model:
+      api-key: ${DEFAULT_LLM_API_KEY:your-api-key}
+      base-url: ${DEFAULT_LLM_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      model-name: ${DEFAULT_LLM_MODEL_NAME:qwen-plus}
+    embedding-model:
+      api-key: ${EMBEDDING_API_KEY:your-embedding-api-key}
+      base-url: ${EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      model-name: ${EMBEDDING_MODEL_NAME:text-embedding-v4}
+      max-segments-per-batch: 10
+
+spring:
+  datasource:
+    url: ${MYSQL_URL:jdbc:mysql://localhost:3306/ai_project}
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+      location: ${UPLOAD_TEMP_DIR:D:\\tmp\\smartticket\\upload\\}
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+springdoc:
+  packages-to-scan: com.smartticket.controller
+  paths-to-match: /api/**
+
+embedding-store:
+  host: ${PGVECTOR_HOST:localhost}
+  password: ${PGVECTOR_PASSWORD:password}
+  user: ${PGVECTOR_USER:postgres}
+  port: ${PGVECTOR_PORT:5432}
+  database: ${PGVECTOR_DATABASE:postgres}
+  dimension: ${PGVECTOR_DIMENSION:1024}
+  table: ${PGVECTOR_TABLE:handbook}
+
+rag:
+  elasticsearch:
+    enabled: ${RAG_ELASTICSEARCH_ENABLED:false}
+    base-url: ${RAG_ELASTICSEARCH_BASE_URL:http://localhost:9200}
+    username: ${RAG_ELASTICSEARCH_USERNAME:}
+    password: ${RAG_ELASTICSEARCH_PASSWORD:}
+    index-name: ${RAG_ELASTICSEARCH_INDEX:smartticket-rag-chunks}
+    timeout-seconds: 5
+    analyzer: standard
+  hybrid:
+    vector-max-results: 8
+    vector-min-score: 0.0
+    bm25-max-results: 8
+    final-max-results: 5
+    rrf-k: 60
+    elasticsearch-failure-mode: DEGRADE
+    reranker-failure-mode: DEGRADE
+  reranker:
+    enabled: ${RAG_RERANKER_ENABLED:false}
+    provider: cohere
+    api-key: ${COHERE_API_KEY:}
+    model-name: rerank-v3.5
+    min-score: 0.0
+  evaluation:
+    enabled: true
+    trace:
+      enabled: true
+      sample-rate: 1.0
+      retention-days: 30
+      max-question-chars: 1000
+      max-answer-preview-chars: 1000
+      max-query-chars: 1000
+    worker:
+      token: ${RAG_EVAL_WORKER_TOKEN:change-me}
+      claim-limit: 1
+    evaluator:
+      provider: ragas
+      judge-model: default
+      worker-version: local-dev
+    thresholds:
+      hit-at-k: 0.8
+      context-recall: 0.7
+      faithfulness: 0.75
+      answer-correctness: 0.7
+      route-accuracy: 0.9
+      max-latency-ms: 30000
