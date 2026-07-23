@@ -31,8 +31,8 @@ class ChunkingStrategyTest {
     void testTextStrategy() {
         ChunkingStrategy strategy = ChunkingStrategy.forText();
 
-        assertEquals(500, strategy.getChunkSize());
-        assertEquals(50, strategy.getOverlapSize());
+        assertEquals(100, strategy.getChunkSize());
+        assertEquals(20, strategy.getOverlapSize());
     }
 
     @Test
@@ -49,7 +49,7 @@ class ChunkingStrategyTest {
         ChunkingStrategy strategy = ChunkingStrategy.defaultStrategy();
 
         assertNotNull(strategy);
-        assertEquals(500, strategy.getChunkSize());
+        assertEquals(100, strategy.getChunkSize());
     }
 
     @Test

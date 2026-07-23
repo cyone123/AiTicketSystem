@@ -23,14 +23,17 @@ public class ElasticsearchChunkDocument {
     private String totalChunks;
     private String fileType;
     private String createdAt;
+    private String ingestVersion;
+    private String ingestJobId;
     private Double score;
 
     public static ElasticsearchChunkDocument fromSegment(SourceDocument sourceDocument, TextSegment segment) {
         Metadata metadata = segment.metadata();
         String sourceDocId = metadataValue(metadata, "source_doc_id", Objects.toString(sourceDocument.getId(), ""));
         String chunkIndex = metadataValue(metadata, "chunk_index", "");
+        String ingestVersion = metadataValue(metadata, "ingest_version", "");
         return ElasticsearchChunkDocument.builder()
-                .id(documentId(sourceDocId, chunkIndex))
+                .id(documentId(sourceDocId, ingestVersion, chunkIndex))
                 .text(segment.text())
                 .sourceDocId(sourceDocId)
                 .title(metadataValue(metadata, "title", Objects.toString(sourceDocument.getTitle(), "")))
@@ -39,11 +42,20 @@ public class ElasticsearchChunkDocument {
                 .totalChunks(metadataValue(metadata, "total_chunks", ""))
                 .fileType(metadataValue(metadata, "file_type", ""))
                 .createdAt(metadataValue(metadata, "created_at", ""))
+                .ingestVersion(ingestVersion)
+                .ingestJobId(metadataValue(metadata, "ingest_job_id", ""))
                 .build();
     }
 
     public static String documentId(String sourceDocId, String chunkIndex) {
-        return sourceDocId + ":" + chunkIndex;
+        return documentId(sourceDocId, "", chunkIndex);
+    }
+
+    public static String documentId(String sourceDocId, String ingestVersion, String chunkIndex) {
+        if (ingestVersion == null || ingestVersion.isBlank()) {
+            return sourceDocId + ":" + chunkIndex;
+        }
+        return sourceDocId + ":" + ingestVersion + ":" + chunkIndex;
     }
 
     public Map<String, Object> toSource() {
@@ -56,6 +68,8 @@ public class ElasticsearchChunkDocument {
         source.put("total_chunks", totalChunks);
         source.put("file_type", fileType);
         source.put("created_at", createdAt);
+        source.put("ingest_version", ingestVersion);
+        source.put("ingest_job_id", ingestJobId);
         return source;
     }
 
@@ -68,6 +82,8 @@ public class ElasticsearchChunkDocument {
         metadata.put("total_chunks", nullToEmpty(totalChunks));
         metadata.put("file_type", nullToEmpty(fileType));
         metadata.put("created_at", nullToEmpty(createdAt));
+        metadata.put("ingest_version", nullToEmpty(ingestVersion));
+        metadata.put("ingest_job_id", nullToEmpty(ingestJobId));
         return Metadata.from(metadata);
     }
 

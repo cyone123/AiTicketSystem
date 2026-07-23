@@ -26,4 +26,19 @@ class EmbeddingStoreIngestorUtilsTest {
         verify(embeddingStore).removeAll(any(Filter.class));
         verify(chunkIndexService).deleteBySourceDocumentId(7);
     }
+
+    @Test
+    void deleteEmbeddingsByVersionDeletesPgVectorAndElasticsearchChunks() {
+        EmbeddingStoreIngestorUtils utils = new EmbeddingStoreIngestorUtils();
+        PgVectorEmbeddingStore embeddingStore = mock(PgVectorEmbeddingStore.class);
+        ElasticsearchChunkIndexService chunkIndexService = mock(ElasticsearchChunkIndexService.class);
+
+        ReflectionTestUtils.setField(utils, "embeddingStore", embeddingStore);
+        ReflectionTestUtils.setField(utils, "elasticsearchChunkIndexService", chunkIndexService);
+
+        utils.deleteEmbeddingsByVersion("version-1");
+
+        verify(embeddingStore).removeAll(any(Filter.class));
+        verify(chunkIndexService).deleteByIngestVersion("version-1");
+    }
 }

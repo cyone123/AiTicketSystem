@@ -22,19 +22,46 @@
         <el-table-column prop="chunkCount" label="切片数量" width="100" />
         <el-table-column prop="status" label="处理状态" width="200">
           <template #default="scope">
-            <el-tag :type="getStatusTagType(scope.row.status)">
-              {{ formatStatus(scope.row.status) }}
-            </el-tag>
+            <div class="status-cell">
+              <el-tag :type="getStatusTagType(scope.row)">
+                {{ formatStatus(scope.row) }}
+              </el-tag>
+              <el-progress
+                v-if="isJobActive(scope.row) && getProgressPercent(scope.row) !== null"
+                :percentage="getProgressPercent(scope.row)"
+                :stroke-width="6"
+                :show-text="false"
+                class="ingest-progress"
+              />
+              <span v-if="isJobActive(scope.row)" class="status-detail">
+                {{ formatProgress(scope.row) }}
+              </span>
+              <el-tooltip
+                v-else-if="scope.row.ingestErrorMessage"
+                :content="scope.row.ingestErrorMessage"
+                placement="top"
+              >
+                <span class="status-error">{{ scope.row.ingestErrorMessage }}</span>
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
         <el-table-column prop="createTime" label="上传时间"/>
         <el-table-column label="操作" width="250">
           <template #default="scope">
             <el-button size="small" type="primary" @click="handleViewDetail(scope.row)">详情</el-button>
-            <el-button size="small" type="success" @click="handleIngest(scope.row)">开始索引</el-button>
+            <el-button
+              size="small"
+              type="success"
+              :loading="isJobActive(scope.row)"
+              :disabled="isJobActive(scope.row)"
+              @click="handleIngest(scope.row)"
+            >
+              {{ isJobActive(scope.row) ? '索引中' : '开始索引' }}
+            </el-button>
             <el-popconfirm title="确定删除该文档吗？" @confirm="handleDelete(scope.row)">
               <template #reference>
-                <el-button size="small" type="danger">删除</el-button>
+                <el-button size="small" type="danger" :disabled="isJobActive(scope.row)">删除</el-button>
               </template>
             </el-popconfirm>
           </template>
@@ -54,13 +81,11 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import { Upload } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/stores/userStore';
-import { getDocuments } from '@/apis/document';
-import { ingestDocument } from '@/apis/document';
-import { deleteDocument } from '@/apis/document';
+import { getDocuments, ingestDocument, getIngestJob, deleteDocument } from '@/apis/document';
 
 // 模拟数据结构，对应数据库的 kb_document 表
 const documentList = ref([]);
@@ -69,35 +94,57 @@ const totalDocuments = ref(0);
 const pageSize = ref(10);
 const currentPage = ref(1);
 const userStore = useUserStore()
+const pollingTimers = new Map()
+
+const ACTIVE_JOB_STATUSES = new Set(['PENDING', 'RUNNING', 'RETRY_WAITING'])
 
 onMounted(() => {
   fetchDocumentList();
 });
 
+onUnmounted(() => {
+  clearAllPolling()
+})
+
 const fetchDocumentList = async () => {
   // 实际项目中：调用后端 API 获取文档列表，带上分页参数
   const res = await getDocuments({ pageSize: pageSize.value, currentPage: currentPage.value})
   totalDocuments.value = res.data.totalCount
-  documentList.value = res.data.results
+  documentList.value = res.data.results || []
+  documentList.value.forEach(row => {
+    if (shouldResumePolling(row)) {
+      startPollingJob(row, row.currentIngestJobId, false)
+    }
+  })
 };
 
-const formatStatus = (status) => {
+const formatStatus = (row) => {
+  if (row.ingestJobStatus === 'PENDING') return '排队中'
+  if (row.ingestJobStatus === 'RUNNING') return '索引中'
+  if (row.ingestJobStatus === 'RETRY_WAITING') return '等待重试'
+  if (row.ingestJobStatus === 'SUCCEEDED') return '索引完成'
+  if (row.ingestJobStatus === 'FAILED') return row.status === 2 ? '上次索引失败' : '处理失败'
+
   const statusMap = {
     0: '待处理',
     1: '解析中',
     2: '索引完成', // 可用
     3: '处理失败',
   };
-  return statusMap[status] || '未知';
+  return statusMap[row.status] || '未知';
 };
 
-const getStatusTagType = (status) => {
+const getStatusTagType = (row) => {
+  if (row.ingestJobStatus === 'SUCCEEDED') return 'success'
+  if (row.ingestJobStatus === 'FAILED') return row.status === 2 ? 'warning' : 'danger'
+  if (isJobActive(row)) return 'warning'
+
   const typeMap = {
     1: '',        // 解析中（蓝色）
     2: 'success', // 索引完成（绿色）
     3: 'danger',  // 处理失败（红色）
   };
-  return typeMap[status] || 'info';
+  return typeMap[row.status] || 'info';
 };
 
 const handleUploadSuccess = (response, file) => {
@@ -111,28 +158,33 @@ const handleUploadError = (err) => {
   ElMessage.error(`文件上传失败: ${err.message}`);
 };
 
-const handleDelete = (row) => {
+const handleDelete = async (row) => {
   // 实际项目中：调用后端 API 删除文档
-  deleteDocument(row.id)
+  await deleteDocument(row.id)
   ElMessage.success('删除成功')
-  let p1 = new Promise((resolve,reject) => {
-    setTimeout(()=>{
-        fetchDocumentList()
-    },1000)
-    resolve('success')
-  })
+  fetchDocumentList()
   
 };
 
 const handleIngest = async (row) => {
+  if (isJobActive(row)) {
+    return
+  }
   row.status = 1
-  ElMessage.primary('正在索引中...')
+  row.ingestJobStatus = 'PENDING'
+  row.ingestPhase = 'SUBMITTED'
+  row.ingestProgressCurrent = 0
+  row.ingestProgressTotal = 0
+  row.ingestErrorMessage = ''
   const res = await ingestDocument(row.id)
   if (res.code === 1){
-    ElMessage.success(`文档: ${row.title} 已索引完成`)
-    row.status = 2
+    const job = res.data
+    applyJobToRow(row, job)
+    ElMessage.success(`文档: ${row.title} 索引任务已提交`)
+    startPollingJob(row, job.id, true)
   }else {
-    ElMessage.error(`文档: ${row.title} 索引失败`)
+    ElMessage.error(`文档: ${row.title} 索引任务提交失败`)
+    row.ingestJobStatus = 'FAILED'
     row.status = 3
   }
 }
@@ -146,6 +198,120 @@ const handlePageChange = (page) => {
   currentPage.value = page;
   fetchDocumentList();
 };
+
+const shouldResumePolling = (row) => {
+  return normalizeJobId(row.currentIngestJobId) && ACTIVE_JOB_STATUSES.has(row.ingestJobStatus)
+}
+
+const isJobActive = (row) => {
+  return ACTIVE_JOB_STATUSES.has(row.ingestJobStatus)
+}
+
+const startPollingJob = (row, jobId, immediate) => {
+  const normalizedJobId = normalizeJobId(jobId)
+  if (!normalizedJobId) {
+    return
+  }
+  if (pollingTimers.has(normalizedJobId)) {
+    stopPollingJob(normalizedJobId)
+  }
+
+  const poll = async () => {
+    try {
+      const res = await getIngestJob(normalizedJobId)
+      if (res.code !== 1 || !res.data) {
+        stopPollingJob(normalizedJobId)
+        return
+      }
+
+      applyJobToRow(row, res.data)
+      if (res.data.status === 'SUCCEEDED') {
+        stopPollingJob(normalizedJobId)
+        ElMessage.success(`文档: ${row.title} 已索引完成`)
+        fetchDocumentList()
+      } else if (res.data.status === 'FAILED') {
+        stopPollingJob(normalizedJobId)
+        row.status = row.readyIngestVersion ? 2 : 3
+        ElMessage.error(`文档: ${row.title} 索引失败`)
+        fetchDocumentList()
+      }
+    } catch (error) {
+      stopPollingJob(normalizedJobId)
+    }
+  }
+
+  if (immediate) {
+    poll()
+  }
+  pollingTimers.set(normalizedJobId, window.setInterval(poll, 2000))
+}
+
+const stopPollingJob = (jobId) => {
+  const timer = pollingTimers.get(jobId)
+  if (timer) {
+    window.clearInterval(timer)
+    pollingTimers.delete(jobId)
+  }
+}
+
+const clearAllPolling = () => {
+  pollingTimers.forEach(timer => window.clearInterval(timer))
+  pollingTimers.clear()
+}
+
+const applyJobToRow = (row, job) => {
+  row.currentIngestJobId = normalizeJobId(job.id)
+  row.ingestJobStatus = job.status
+  row.ingestPhase = job.phase
+  row.ingestProgressCurrent = job.progressCurrent || 0
+  row.ingestProgressTotal = job.progressTotal || 0
+  row.ingestErrorMessage = job.errorMessage || ''
+  if (ACTIVE_JOB_STATUSES.has(job.status)) {
+    row.status = 1
+  } else if (job.status === 'SUCCEEDED') {
+    row.status = 2
+  } else if (job.status === 'FAILED' && !row.readyIngestVersion) {
+    row.status = 3
+  }
+}
+
+const normalizeJobId = (jobId) => {
+  if (jobId === null || jobId === undefined || jobId === '') {
+    return ''
+  }
+  return String(jobId)
+}
+
+const getProgressPercent = (row) => {
+  if (!row.ingestProgressTotal) {
+    return null
+  }
+  return Math.min(100, Math.round((row.ingestProgressCurrent / row.ingestProgressTotal) * 100))
+}
+
+const formatProgress = (row) => {
+  const phase = formatPhase(row.ingestPhase)
+  if (!row.ingestProgressTotal) {
+    return phase
+  }
+  return `${phase} ${row.ingestProgressCurrent}/${row.ingestProgressTotal}`
+}
+
+const formatPhase = (phase) => {
+  const phaseMap = {
+    SUBMITTED: '已提交',
+    PARSING: '解析',
+    PREPROCESSING: '预处理',
+    EMBEDDING: '向量化',
+    VECTOR_INDEXING: '写入向量库',
+    BM25_INDEXING: '写入全文索引',
+    PUBLISHING: '发布',
+    CLEANUP: '清理旧版本',
+    SUCCEEDED: '完成',
+    FAILED: '失败'
+  }
+  return phaseMap[phase] || '处理中'
+}
 </script>
 
 <style scoped>
@@ -160,5 +326,32 @@ const handlePageChange = (page) => {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+.status-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 32px;
+  justify-content: center;
+}
+
+.ingest-progress {
+  width: 150px;
+}
+
+.status-detail,
+.status-error {
+  max-width: 170px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #606266;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-error {
+  color: #c45656;
 }
 </style>

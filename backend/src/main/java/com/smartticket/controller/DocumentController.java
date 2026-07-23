@@ -4,6 +4,7 @@ import com.smartticket.dto.DocumentPageQueryDTO;
 import com.smartticket.result.PageResult;
 import com.smartticket.result.Result;
 import com.smartticket.service.impl.SourceDocumentServiceImpl;
+import com.smartticket.vo.DocumentIngestJobVO;
 import com.smartticket.vo.SourceDocumentVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,9 +30,21 @@ public class DocumentController {
 
     @Operation(summary = "文档嵌入向量库")
     @GetMapping("/ingest")
-    public Result ingest(@RequestParam Integer documentId){
-        documentService.ingest(documentId);
-        return Result.success();
+    public Result<DocumentIngestJobVO> ingest(@RequestParam Integer documentId){
+        DocumentIngestJobVO job = documentService.ingest(documentId);
+        return Result.success(job);
+    }
+
+    @Operation(summary = "获取文档嵌入任务状态")
+    @GetMapping("/ingest/job")
+    public Result<DocumentIngestJobVO> getIngestJob(@RequestParam Long jobId) {
+        return Result.success(documentService.getIngestJob(jobId));
+    }
+
+    @Operation(summary = "获取文档当前嵌入任务")
+    @GetMapping("/ingest/active")
+    public Result<DocumentIngestJobVO> getActiveIngestJob(@RequestParam Integer documentId) {
+        return Result.success(documentService.getActiveIngestJob(documentId));
     }
 
     @Operation(summary = "文档上传")

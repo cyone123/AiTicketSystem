@@ -21,6 +21,26 @@ export const ingestDocument = (id) => {
   })
 }
 
+export const getIngestJob = (jobId) => {
+  return request({
+    url: 'document/ingest/job',
+    method: 'GET',
+    params: {
+      jobId
+    }
+  })
+}
+
+export const getActiveIngestJob = (documentId) => {
+  return request({
+    url: 'document/ingest/active',
+    method: 'GET',
+    params: {
+      documentId
+    }
+  })
+}
+
 export const deleteDocument = (id) => {
   return request({
     url: 'document/delete',

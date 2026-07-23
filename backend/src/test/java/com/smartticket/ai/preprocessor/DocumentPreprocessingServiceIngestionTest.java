@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -37,7 +38,7 @@ class DocumentPreprocessingServiceIngestionTest {
         List<TextSegment> segments = List.of(segment("chunk"));
         List<Embedding> embeddings = List.of(Embedding.from(new float[]{0.1f}));
 
-        doReturn(segments).when(service).preprocess(document, sourceDocument);
+        doReturn(segments).when(service).preprocess(any(Document.class), any(SourceDocument.class), any(IngestionRunContext.class));
         when(embeddingModel.embedAll(segments)).thenReturn(Response.from(embeddings));
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
         ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
@@ -46,7 +47,7 @@ class DocumentPreprocessingServiceIngestionTest {
         service.ingestWithPreprocessing(document, sourceDocument);
 
         verify(embeddingStore).addAll(embeddings, segments);
-        verify(chunkIndexService).indexSegments(sourceDocument, segments);
+        verify(chunkIndexService).indexSegments(sourceDocument, segments, 100);
     }
 
     @Test
@@ -60,10 +61,10 @@ class DocumentPreprocessingServiceIngestionTest {
         List<TextSegment> segments = List.of(segment("chunk"));
         List<Embedding> embeddings = List.of(Embedding.from(new float[]{0.1f}));
 
-        doReturn(segments).when(service).preprocess(document, sourceDocument);
+        doReturn(segments).when(service).preprocess(any(Document.class), any(SourceDocument.class), any(IngestionRunContext.class));
         when(embeddingModel.embedAll(segments)).thenReturn(Response.from(embeddings));
         doThrow(new IllegalStateException("es down")).when(chunkIndexService)
-                .indexSegments(sourceDocument, segments);
+                .indexSegments(sourceDocument, segments, 100);
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
         ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
@@ -72,7 +73,46 @@ class DocumentPreprocessingServiceIngestionTest {
                 () -> service.ingestWithPreprocessing(document, sourceDocument));
 
         verify(embeddingStore).addAll(embeddings, segments);
-        verify(chunkIndexService).indexSegments(sourceDocument, segments);
+        verify(chunkIndexService).indexSegments(sourceDocument, segments, 100);
+    }
+
+    @Test
+    void ingestWithPreprocessingSplitsEmbeddingAndVectorBatches() {
+        DocumentPreprocessingService service = spy(new DocumentPreprocessingService());
+        EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
+        PgVectorEmbeddingStore embeddingStore = mock(PgVectorEmbeddingStore.class);
+        ElasticsearchChunkIndexService chunkIndexService = mock(ElasticsearchChunkIndexService.class);
+        SourceDocument sourceDocument = sourceDocument();
+        Document document = Document.from("ignored");
+        List<TextSegment> segments = List.of(segment("chunk1"), segment("chunk2"), segment("chunk3"));
+        List<Embedding> firstEmbeddings = List.of(
+                Embedding.from(new float[]{0.1f}),
+                Embedding.from(new float[]{0.2f})
+        );
+        List<Embedding> secondEmbeddings = List.of(Embedding.from(new float[]{0.3f}));
+        IngestionRunContext context = IngestionRunContext.builder()
+                .embeddingBatchSize(2)
+                .vectorWriteBatchSize(1)
+                .elasticsearchBulkBatchSize(2)
+                .maxChunkCount(10)
+                .progressReporter(IngestionProgressReporter.noop())
+                .build();
+
+        doReturn(segments).when(service).preprocess(document, sourceDocument, context);
+        when(embeddingModel.embedAll(segments.subList(0, 2))).thenReturn(Response.from(firstEmbeddings));
+        when(embeddingModel.embedAll(segments.subList(2, 3))).thenReturn(Response.from(secondEmbeddings));
+        ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
+        ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
+        ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
+
+        service.ingestWithPreprocessing(document, sourceDocument, context);
+
+        verify(embeddingModel).embedAll(segments.subList(0, 2));
+        verify(embeddingModel).embedAll(segments.subList(2, 3));
+        verify(embeddingStore).addAll(firstEmbeddings.subList(0, 1), segments.subList(0, 1));
+        verify(embeddingStore).addAll(firstEmbeddings.subList(1, 2), segments.subList(1, 2));
+        verify(embeddingStore).addAll(secondEmbeddings, segments.subList(2, 3));
+        verify(chunkIndexService).indexSegments(sourceDocument, segments, 2);
     }
 
     private SourceDocument sourceDocument() {

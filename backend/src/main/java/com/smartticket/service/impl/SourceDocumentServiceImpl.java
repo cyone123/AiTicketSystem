@@ -6,12 +6,16 @@ import com.smartticket.ai.utils.EmbeddingStoreIngestorUtils;
 import com.smartticket.constant.SourceDocumentStatus;
 import com.smartticket.dto.DocumentPageQueryDTO;
 import com.smartticket.entity.SourceDocument;
+import com.smartticket.exception.BusinessException;
 import com.smartticket.exception.FileIsEmptyException;
+import com.smartticket.mapper.DocumentIngestJobMapper;
 import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.FileProperties;
 import com.smartticket.result.PageResult;
+import com.smartticket.service.DocumentIngestJobService;
 import com.smartticket.service.ISourceDocumentService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.smartticket.vo.DocumentIngestJobVO;
 import com.smartticket.vo.SourceDocumentVO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -48,13 +52,15 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     @Resource
     private SourceDocumentMapper sourceDocumentMapper;
     @Resource
+    private DocumentIngestJobMapper documentIngestJobMapper;
+    @Resource
     private RagEvalDatasetServiceImpl ragEvalDatasetService;
+    @Resource
+    private DocumentIngestJobService documentIngestJobService;
 
     @Override
-    public void ingest(Integer documentId) {
-        SourceDocument sourceDocument = this.query().eq("id", documentId).one();
-        ingestorUtils.ingest(sourceDocument);
-        ragEvalDatasetService.markCasesReviewNeededBySourceDocument(Long.valueOf(documentId));
+    public DocumentIngestJobVO ingest(Integer documentId) {
+        return documentIngestJobService.submit(documentId);
     }
 
     @Override
@@ -72,12 +78,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
             log.info("文档上传完成");
             SourceDocument uploadedDocument = new SourceDocument(null, originalFilename, name, LocalDateTime.now(), SourceDocumentStatus.UPLOADED);
             this.save(uploadedDocument);
-            return SourceDocumentVO.builder()
-                    .id(uploadedDocument.getId())
-                    .title(uploadedDocument.getTitle())
-                    .createTime(uploadedDocument.getCreateTime())
-                    .status(uploadedDocument.getStatus())
-                    .build();
+            return toVO(uploadedDocument);
         } catch (IOException e) {
             throw new RuntimeException(e.getMessage());
         }
@@ -91,13 +92,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
 
         ArrayList<SourceDocumentVO> sourceDocumentVOS = new ArrayList<>();
         for (SourceDocument sourceDocument : sourceDocuments) {
-            SourceDocumentVO vo = SourceDocumentVO.builder()
-                    .id(sourceDocument.getId())
-                    .title(sourceDocument.getTitle())
-                    .createTime(sourceDocument.getCreateTime())
-                    .status(sourceDocument.getStatus())
-                    .build();
-            sourceDocumentVOS.add(vo);
+            sourceDocumentVOS.add(toVO(sourceDocument));
         }
 
         PageResult<SourceDocumentVO> result = new PageResult<>();
@@ -108,9 +103,27 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
 
     @Override
     public void delete(Integer documentId) {
+        SourceDocument document = sourceDocumentMapper.selectById(documentId);
+        if (document == null) {
+            throw new BusinessException("源文档不存在");
+        }
+        DocumentIngestJobVO activeJob = documentIngestJobService.getActiveJob(documentId);
+        if (activeJob != null) {
+            throw new BusinessException("文档正在处理中，无法删除");
+        }
         ragEvalDatasetService.markCasesReviewNeededBySourceDocument(Long.valueOf(documentId));
         ingestorUtils.deleteEmbeddings(documentId);
         sourceDocumentMapper.deleteById(documentId);
+    }
+
+    @Override
+    public DocumentIngestJobVO getIngestJob(Long jobId) {
+        return documentIngestJobService.getJob(jobId);
+    }
+
+    @Override
+    public DocumentIngestJobVO getActiveIngestJob(Integer documentId) {
+        return documentIngestJobService.getActiveJob(documentId);
     }
 
     private String getFileExtension(String filename) {
@@ -118,5 +131,30 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
                 .filter(f -> f.contains("."))
                 .map(f -> f.substring(filename.lastIndexOf("."))
                 ).orElse("");
+    }
+
+    private SourceDocumentVO toVO(SourceDocument sourceDocument) {
+        return SourceDocumentVO.builder()
+                .id(sourceDocument.getId())
+                .title(sourceDocument.getTitle())
+                .createTime(sourceDocument.getCreateTime())
+                .status(sourceDocument.getStatus())
+                .currentIngestJobId(sourceDocument.getCurrentIngestJobId())
+                .ingestJobStatus(resolveIngestJobStatus(sourceDocument.getCurrentIngestJobId()))
+                .readyIngestVersion(sourceDocument.getReadyIngestVersion())
+                .ingestPhase(sourceDocument.getIngestPhase())
+                .ingestProgressCurrent(sourceDocument.getIngestProgressCurrent())
+                .ingestProgressTotal(sourceDocument.getIngestProgressTotal())
+                .ingestErrorMessage(sourceDocument.getIngestErrorMessage())
+                .build();
+    }
+
+    private String resolveIngestJobStatus(Long jobId) {
+        if (jobId == null) {
+            return null;
+        }
+        return Optional.ofNullable(documentIngestJobMapper.selectById(jobId))
+                .map(job -> job.getStatus())
+                .orElse(null);
     }
 }

@@ -23,6 +23,8 @@ class ElasticsearchChunkIndexServiceTest {
 
         assertEquals("text", text.get("type"));
         assertEquals("ik_max_word", text.get("analyzer"));
+        assertEquals("keyword", map(fields.get("ingest_version")).get("type"));
+        assertEquals("keyword", map(fields.get("ingest_job_id")).get("type"));
     }
 
     @Test
@@ -37,6 +39,20 @@ class ElasticsearchChunkIndexServiceTest {
         Map<String, Object> term = map(query.get("term"));
 
         assertEquals("9", term.get("source_doc_id"));
+    }
+
+    @Test
+    void deleteByIngestVersionRequestTargetsIngestVersion() {
+        ElasticsearchChunkIndexService service = new ElasticsearchChunkIndexService(
+                new ElasticsearchProperties(),
+                new ObjectMapper()
+        );
+
+        Map<String, Object> request = service.deleteByIngestVersionRequest("v1");
+        Map<String, Object> query = map(request.get("query"));
+        Map<String, Object> term = map(query.get("term"));
+
+        assertEquals("v1", term.get("ingest_version"));
     }
 
     @SuppressWarnings("unchecked")

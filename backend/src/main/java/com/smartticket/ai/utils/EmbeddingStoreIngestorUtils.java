@@ -3,9 +3,14 @@ package com.smartticket.ai.utils;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
 import com.smartticket.ai.preprocessor.DocumentPreprocessingService;
+import com.smartticket.ai.preprocessor.IngestionProgressReporter;
+import com.smartticket.ai.preprocessor.IngestionRunContext;
+import com.smartticket.constant.DocumentIngestJobPhase;
 import com.smartticket.constant.SourceDocumentStatus;
+import com.smartticket.entity.DocumentIngestJob;
 import com.smartticket.entity.SourceDocument;
 import com.smartticket.mapper.SourceDocumentMapper;
+import com.smartticket.properties.DocumentIngestionProperties;
 import com.smartticket.properties.FileProperties;
 import dev.langchain4j.data.document.Document;
 import dev.langchain4j.data.document.DocumentParser;
@@ -41,11 +46,20 @@ public class EmbeddingStoreIngestorUtils {
     @Resource
     private ElasticsearchChunkIndexService elasticsearchChunkIndexService;
 
+    @Resource
+    private DocumentIngestionProperties ingestionProperties;
+
     /**
      * 文档入库主方法（使用增强预处理）
      * @param sourceDocument 源文档实体
      */
     public void ingest(SourceDocument sourceDocument){
+        ingest(sourceDocument, null, IngestionProgressReporter.noop());
+    }
+
+    public void ingest(SourceDocument sourceDocument,
+                       DocumentIngestJob job,
+                       IngestionProgressReporter progressReporter) {
         try {
             log.info("开始处理文档: {}", sourceDocument.getTitle());
 
@@ -57,23 +71,30 @@ public class EmbeddingStoreIngestorUtils {
 
             // 选择解析器
             DocumentParser documentParser = selectParser(extension);
+            progressReporter.report(DocumentIngestJobPhase.PARSING, 0, 0);
 
             // 加载文档
             Document document = FileSystemDocumentLoader.loadDocument(
                     fileProperties.getLocation() + sourceDocument.getStorageName(),
                     documentParser
             );
-            //删除原文档向量（如果已有）
-            deleteEmbeddings(sourceDocument.getId());
-            // 使用增强预处理服务（P0+P1功能）
-            preprocessingService.ingestWithPreprocessing(document, sourceDocument);
+            progressReporter.report(DocumentIngestJobPhase.PARSING, 1, 1);
+            IngestionRunContext context = IngestionRunContext.from(
+                    job == null ? null : job.getId(),
+                    job == null ? null : job.getIngestVersion(),
+                    ingestionProperties,
+                    progressReporter
+            );
+            preprocessingService.ingestWithPreprocessing(document, sourceDocument, context);
 
             // 更新状态为已处理
-            sourceDocumentMapper.update(
-                    new UpdateWrapper<SourceDocument>()
-                            .eq("id", sourceDocument.getId())
-                            .set("status", SourceDocumentStatus.READY)
-            );
+            if (job == null) {
+                sourceDocumentMapper.update(
+                        new UpdateWrapper<SourceDocument>()
+                                .eq("id", sourceDocument.getId())
+                                .set("status", SourceDocumentStatus.READY)
+                );
+            }
 
             log.info("文档处理完成: {}", sourceDocument.getTitle());
 
@@ -101,6 +122,14 @@ public class EmbeddingStoreIngestorUtils {
         }
         embeddingStore.removeAll(MetadataFilterBuilder.metadataKey("source_doc_id").isEqualTo(documentId.toString()));
         elasticsearchChunkIndexService.deleteBySourceDocumentId(documentId);
+    }
+
+    public void deleteEmbeddingsByVersion(String ingestVersion) {
+        if (ingestVersion == null || ingestVersion.isBlank()) {
+            return;
+        }
+        embeddingStore.removeAll(MetadataFilterBuilder.metadataKey("ingest_version").isEqualTo(ingestVersion));
+        elasticsearchChunkIndexService.deleteByIngestVersion(ingestVersion);
     }
 
 }

@@ -6,9 +6,11 @@ import com.smartticket.ai.aggregator.RrfContentAggregator;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
 import com.smartticket.ai.retriever.ElasticsearchBm25ContentRetriever;
 import com.smartticket.ai.retriever.LoggingContentRetriever;
+import com.smartticket.ai.retriever.ReadyDocumentContentRetriever;
 import com.smartticket.ai.trace.RagTraceCollector;
 import com.smartticket.ai.trace.RagTraceContext;
 import com.smartticket.constant.RagEvaluationConstants;
+import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.HybridRetrievalProperties;
 import com.smartticket.properties.RerankerProperties;
 import dev.langchain4j.data.message.AiMessage;
@@ -72,20 +74,25 @@ public class RagConfiguration {
     }
 
     @Bean("vectorContentRetriever")
-    public ContentRetriever vectorContentRetriever(PgVectorEmbeddingStore embeddingStore) {
+    public ContentRetriever vectorContentRetriever(PgVectorEmbeddingStore embeddingStore,
+                                                   SourceDocumentMapper sourceDocumentMapper) {
         ContentRetriever retriever = EmbeddingStoreContentRetriever.builder()
                 .embeddingModel(embeddingModel)
                 .embeddingStore(embeddingStore)
                 .minScore(hybridRetrievalProperties.getVectorMinScore())
                 .maxResults(hybridRetrievalProperties.getVectorMaxResults())
                 .build();
-        return new LoggingContentRetriever("Vector", retriever);
+        return new LoggingContentRetriever("Vector", new ReadyDocumentContentRetriever(retriever, sourceDocumentMapper));
     }
 
     @Bean("bm25ContentRetriever")
-    public ContentRetriever bm25ContentRetriever(ElasticsearchChunkIndexService chunkIndexService) {
+    public ContentRetriever bm25ContentRetriever(ElasticsearchChunkIndexService chunkIndexService,
+                                                 SourceDocumentMapper sourceDocumentMapper) {
         return new LoggingContentRetriever("BM25",
-                new ElasticsearchBm25ContentRetriever(chunkIndexService, hybridRetrievalProperties));
+                new ReadyDocumentContentRetriever(
+                        new ElasticsearchBm25ContentRetriever(chunkIndexService, hybridRetrievalProperties),
+                        sourceDocumentMapper
+                ));
     }
 
     @Bean

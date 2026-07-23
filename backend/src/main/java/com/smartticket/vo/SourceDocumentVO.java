@@ -1,6 +1,8 @@
 package com.smartticket.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,5 +27,20 @@ public class SourceDocumentVO implements Serializable {
     private LocalDateTime createTime;
 
     private Integer status;
+
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long currentIngestJobId;
+
+    private String ingestJobStatus;
+
+    private String readyIngestVersion;
+
+    private String ingestPhase;
+
+    private Integer ingestProgressCurrent;
+
+    private Integer ingestProgressTotal;
+
+    private String ingestErrorMessage;
 
 }

@@ -78,6 +78,10 @@ public class ElasticsearchChunkIndexService {
     }
 
     public void indexSegments(SourceDocument sourceDocument, List<TextSegment> segments) {
+        indexSegments(sourceDocument, segments, segments.size());
+    }
+
+    public void indexSegments(SourceDocument sourceDocument, List<TextSegment> segments, int batchSize) {
         if (!properties.isEnabled() || segments.isEmpty()) {
             return;
         }
@@ -85,10 +89,18 @@ public class ElasticsearchChunkIndexService {
         List<ElasticsearchChunkDocument> documents = segments.stream()
                 .map(segment -> ElasticsearchChunkDocument.fromSegment(sourceDocument, segment))
                 .toList();
-        bulkUpsert(documents);
+        int safeBatchSize = Math.max(1, batchSize);
+        for (int start = 0; start < documents.size(); start += safeBatchSize) {
+            int end = Math.min(start + safeBatchSize, documents.size());
+            bulkUpsert(documents.subList(start, end), false);
+        }
     }
 
     public void bulkUpsert(List<ElasticsearchChunkDocument> documents) {
+        bulkUpsert(documents, true);
+    }
+
+    public void bulkUpsert(List<ElasticsearchChunkDocument> documents, boolean refresh) {
         if (!properties.isEnabled() || documents.isEmpty()) {
             return;
         }
@@ -102,7 +114,7 @@ public class ElasticsearchChunkIndexService {
         }
 
         restClient.post()
-                .uri("/_bulk?refresh=true")
+                .uri(refresh ? "/_bulk?refresh=true" : "/_bulk")
                 .contentType(NDJSON)
                 .body(body.toString())
                 .retrieve()
@@ -181,6 +193,8 @@ public class ElasticsearchChunkIndexService {
         propertiesMapping.put("total_chunks", Map.of("type", "keyword"));
         propertiesMapping.put("file_type", Map.of("type", "keyword"));
         propertiesMapping.put("created_at", Map.of("type", "keyword"));
+        propertiesMapping.put("ingest_version", Map.of("type", "keyword"));
+        propertiesMapping.put("ingest_job_id", Map.of("type", "keyword"));
 
         return Map.of("mappings", Map.of("properties", propertiesMapping));
     }
@@ -188,6 +202,26 @@ public class ElasticsearchChunkIndexService {
     Map<String, Object> deleteBySourceDocumentRequest(Integer documentId) {
         return Map.of(
                 "query", Map.of("term", Map.of("source_doc_id", documentId.toString()))
+        );
+    }
+
+    public void deleteByIngestVersion(String ingestVersion) {
+        if (!properties.isEnabled() || !StringUtils.hasText(ingestVersion)) {
+            return;
+        }
+        ensureIndex();
+        restClient.post()
+                .uri("/{index}/_delete_by_query?refresh=true&conflicts=proceed", properties.getIndexName())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(deleteByIngestVersionRequest(ingestVersion))
+                .retrieve()
+                .toBodilessEntity();
+        log.info("Deleted Elasticsearch chunks for ingest_version={}", ingestVersion);
+    }
+
+    Map<String, Object> deleteByIngestVersionRequest(String ingestVersion) {
+        return Map.of(
+                "query", Map.of("term", Map.of("ingest_version", ingestVersion))
         );
     }
 
@@ -225,6 +259,8 @@ public class ElasticsearchChunkIndexService {
                     .totalChunks(asString(source.get("total_chunks")))
                     .fileType(asString(source.get("file_type")))
                     .createdAt(asString(source.get("created_at")))
+                    .ingestVersion(asString(source.get("ingest_version")))
+                    .ingestJobId(asString(source.get("ingest_job_id")))
                     .build());
         }
         return documents;

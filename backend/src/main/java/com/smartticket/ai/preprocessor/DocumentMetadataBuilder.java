@@ -22,6 +22,14 @@ public class DocumentMetadataBuilder {
      * @return Metadata对象
      */
     public static Metadata build(SourceDocument sourceDocument, int chunkIndex, int totalChunks) {
+        return build(sourceDocument, chunkIndex, totalChunks, null, null);
+    }
+
+    public static Metadata build(SourceDocument sourceDocument,
+                                 int chunkIndex,
+                                 int totalChunks,
+                                 String ingestVersion,
+                                 Long ingestJobId) {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("source_doc_id", Objects.toString(sourceDocument.getId(), ""));
         metadata.put("title", Objects.toString(sourceDocument.getTitle(), ""));
@@ -30,6 +38,12 @@ public class DocumentMetadataBuilder {
         metadata.put("total_chunks", String.valueOf(totalChunks));
         metadata.put("file_type", extractFileExtension(sourceDocument.getTitle()));
         metadata.put("created_at", Instant.now().toString());
+        if (ingestVersion != null && !ingestVersion.isBlank()) {
+            metadata.put("ingest_version", ingestVersion);
+        }
+        if (ingestJobId != null) {
+            metadata.put("ingest_job_id", String.valueOf(ingestJobId));
+        }
 
         return Metadata.from(metadata);
     }

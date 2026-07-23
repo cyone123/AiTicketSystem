@@ -1,7 +1,8 @@
 package com.smartticket.ai.preprocessor;
 
-import com.smartticket.entity.SourceDocument;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
+import com.smartticket.constant.DocumentIngestJobPhase;
+import com.smartticket.entity.SourceDocument;
 import dev.langchain4j.data.document.Document;
 import dev.langchain4j.data.document.DocumentSplitter;
 import dev.langchain4j.data.document.Metadata;
@@ -42,14 +43,52 @@ public class DocumentPreprocessingService {
      * @param sourceDocument 数据库实体（用于元数据）
      */
     public void ingestWithPreprocessing(Document document, SourceDocument sourceDocument) {
-        List<TextSegment> qualitySegments = preprocess(document, sourceDocument);
+        ingestWithPreprocessing(document, sourceDocument, IngestionRunContext.legacy());
+    }
 
-        // 批量嵌入并存储到 PgVector，再同步写入 BM25 索引。
+    public void ingestWithPreprocessing(Document document,
+                                        SourceDocument sourceDocument,
+                                        IngestionRunContext context) {
+        IngestionRunContext safeContext = context == null ? IngestionRunContext.legacy() : context;
+        List<TextSegment> qualitySegments = preprocess(document, sourceDocument, safeContext);
+        enforceMaxChunkCount(qualitySegments, safeContext);
+        embedAndPersistBatches(sourceDocument, qualitySegments, safeContext);
+    }
+
+    private void embedAndPersistBatches(SourceDocument sourceDocument,
+                                        List<TextSegment> qualitySegments,
+                                        IngestionRunContext context) {
         if (!qualitySegments.isEmpty()) {
-            List<Embedding> embeddings = embeddingModel.embedAll(qualitySegments).content();
-            embeddingStore.addAll(embeddings, qualitySegments);
-            elasticsearchChunkIndexService.indexSegments(sourceDocument, qualitySegments);
-            log.info("成功写入知识库索引，共 {} 条记录", embeddings.size());
+            int total = qualitySegments.size() * 3;
+            int progress = 0;
+            int embeddingBatchSize = safeBatchSize(context.getEmbeddingBatchSize());
+            int vectorBatchSize = safeBatchSize(context.getVectorWriteBatchSize());
+
+            for (int start = 0; start < qualitySegments.size(); start += embeddingBatchSize) {
+                int end = Math.min(start + embeddingBatchSize, qualitySegments.size());
+                List<TextSegment> batch = qualitySegments.subList(start, end);
+                List<Embedding> embeddings = embeddingModel.embedAll(batch).content();
+                progress += batch.size();
+                context.reporter().report(DocumentIngestJobPhase.EMBEDDING, progress, total);
+
+                for (int vectorStart = 0; vectorStart < batch.size(); vectorStart += vectorBatchSize) {
+                    int vectorEnd = Math.min(vectorStart + vectorBatchSize, batch.size());
+                    List<TextSegment> vectorSegments = batch.subList(vectorStart, vectorEnd);
+                    List<Embedding> vectorEmbeddings = embeddings.subList(vectorStart, vectorEnd);
+                    embeddingStore.addAll(vectorEmbeddings, vectorSegments);
+                    progress += vectorSegments.size();
+                    context.reporter().report(DocumentIngestJobPhase.VECTOR_INDEXING, progress, total);
+                }
+            }
+
+            elasticsearchChunkIndexService.indexSegments(
+                    sourceDocument,
+                    qualitySegments,
+                    safeBatchSize(context.getElasticsearchBulkBatchSize())
+            );
+            progress = total;
+            context.reporter().report(DocumentIngestJobPhase.BM25_INDEXING, progress, total);
+            log.info("成功写入知识库索引，共 {} 条记录", qualitySegments.size());
         } else {
             log.warn("没有有效的文本片段可以入库");
         }
@@ -59,7 +98,14 @@ public class DocumentPreprocessingService {
      * 生成规范化 chunk 列表，供向量索引和 BM25 索引复用。
      */
     public List<TextSegment> preprocess(Document document, SourceDocument sourceDocument) {
+        return preprocess(document, sourceDocument, IngestionRunContext.legacy());
+    }
+
+    public List<TextSegment> preprocess(Document document,
+                                        SourceDocument sourceDocument,
+                                        IngestionRunContext context) {
         log.info("开始预处理文档: {}", sourceDocument.getTitle());
+        context.reporter().report(DocumentIngestJobPhase.PREPROCESSING, 0, 0);
 
         // 1. 文本清洗
         String cleanedText = textCleaner.clean(document.text());
@@ -84,7 +130,7 @@ public class DocumentPreprocessingService {
         log.info("切片完成，共 {} 个片段", segments.size());
 
         // 4. 添加元数据
-        List<TextSegment> segmentsWithMetadata = addMetadata(segments, sourceDocument);
+        List<TextSegment> segmentsWithMetadata = addMetadata(segments, sourceDocument, context);
 
         // 5. Chunk级去重
         ChunkDeduplicator deduplicator = new ChunkDeduplicator(textCleaner);
@@ -125,13 +171,21 @@ public class DocumentPreprocessingService {
     /**
      * 为每个片段添加元数据
      */
-    private List<TextSegment> addMetadata(List<TextSegment> segments, SourceDocument sourceDocument) {
+    private List<TextSegment> addMetadata(List<TextSegment> segments,
+                                          SourceDocument sourceDocument,
+                                          IngestionRunContext context) {
         List<TextSegment> result = new ArrayList<>();
         int totalChunks = segments.size();
 
         for (int i = 0; i < segments.size(); i++) {
             TextSegment segment = segments.get(i);
-            Metadata metadata = DocumentMetadataBuilder.build(sourceDocument, i, totalChunks);
+            Metadata metadata = DocumentMetadataBuilder.build(
+                    sourceDocument,
+                    i,
+                    totalChunks,
+                    context.getIngestVersion(),
+                    context.getJobId()
+            );
 
             // 合并原有元数据
             segment.metadata().toMap().forEach((key, value) -> putMetadataValue(metadata, key, value));
@@ -172,5 +226,16 @@ public class DocumentPreprocessingService {
         } else {
             metadata.put(key, value.toString());
         }
+    }
+
+    private void enforceMaxChunkCount(List<TextSegment> segments, IngestionRunContext context) {
+        Integer maxChunkCount = context.getMaxChunkCount();
+        if (maxChunkCount != null && maxChunkCount > 0 && segments.size() > maxChunkCount) {
+            throw new IllegalStateException("文档切片数量超过限制: " + segments.size() + " > " + maxChunkCount);
+        }
+    }
+
+    private int safeBatchSize(Integer batchSize) {
+        return batchSize == null || batchSize <= 0 ? 1 : batchSize;
     }
 }
