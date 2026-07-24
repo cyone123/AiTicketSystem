@@ -15,6 +15,8 @@ public class IngestionRunContext {
     private Integer elasticsearchBulkBatchSize;
     private Integer maxChunkCount;
     private IngestionProgressReporter progressReporter;
+    @Builder.Default
+    private IngestionMetrics metrics = new IngestionMetrics();
 
     public static IngestionRunContext legacy() {
         DocumentIngestionProperties defaults = new DocumentIngestionProperties();
@@ -33,6 +35,7 @@ public class IngestionRunContext {
                 .elasticsearchBulkBatchSize(properties.getElasticsearchBulkBatchSize())
                 .maxChunkCount(properties.getMaxChunkCount())
                 .progressReporter(progressReporter == null ? IngestionProgressReporter.noop() : progressReporter)
+                .metrics(new IngestionMetrics())
                 .build();
     }
 

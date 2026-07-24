@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -101,6 +103,7 @@ class DocumentPreprocessingServiceIngestionTest {
         doReturn(segments).when(service).preprocess(document, sourceDocument, context);
         when(embeddingModel.embedAll(segments.subList(0, 2))).thenReturn(Response.from(firstEmbeddings));
         when(embeddingModel.embedAll(segments.subList(2, 3))).thenReturn(Response.from(secondEmbeddings));
+        when(chunkIndexService.isEnabled()).thenReturn(true);
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
         ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
@@ -113,6 +116,13 @@ class DocumentPreprocessingServiceIngestionTest {
         verify(embeddingStore).addAll(firstEmbeddings.subList(1, 2), segments.subList(1, 2));
         verify(embeddingStore).addAll(secondEmbeddings, segments.subList(2, 3));
         verify(chunkIndexService).indexSegments(sourceDocument, segments, 2);
+        assertEquals(3, context.getMetrics().getChunkCount());
+        assertEquals(2, context.getMetrics().getEmbeddingBatchCount());
+        assertEquals(3, context.getMetrics().getPgVectorWriteBatchCount());
+        assertEquals(2, context.getMetrics().getElasticsearchWriteBatchCount());
+        assertTrue(context.getMetrics().getEmbeddingDurationMs() >= 0);
+        assertTrue(context.getMetrics().getPgVectorWriteDurationMs() >= 0);
+        assertTrue(context.getMetrics().getElasticsearchWriteDurationMs() >= 0);
     }
 
     private SourceDocument sourceDocument() {

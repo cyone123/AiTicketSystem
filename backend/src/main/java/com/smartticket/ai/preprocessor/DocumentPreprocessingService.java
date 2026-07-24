@@ -50,7 +50,14 @@ public class DocumentPreprocessingService {
                                         SourceDocument sourceDocument,
                                         IngestionRunContext context) {
         IngestionRunContext safeContext = context == null ? IngestionRunContext.legacy() : context;
-        List<TextSegment> qualitySegments = preprocess(document, sourceDocument, safeContext);
+        long preprocessingStartedAt = System.nanoTime();
+        List<TextSegment> qualitySegments;
+        try {
+            qualitySegments = preprocess(document, sourceDocument, safeContext);
+        } finally {
+            safeContext.getMetrics().recordPreprocessingDuration(System.nanoTime() - preprocessingStartedAt);
+        }
+        safeContext.getMetrics().setChunkCount(qualitySegments.size());
         enforceMaxChunkCount(qualitySegments, safeContext);
         embedAndPersistBatches(sourceDocument, qualitySegments, safeContext);
     }
@@ -67,7 +74,13 @@ public class DocumentPreprocessingService {
             for (int start = 0; start < qualitySegments.size(); start += embeddingBatchSize) {
                 int end = Math.min(start + embeddingBatchSize, qualitySegments.size());
                 List<TextSegment> batch = qualitySegments.subList(start, end);
-                List<Embedding> embeddings = embeddingModel.embedAll(batch).content();
+                long embeddingStartedAt = System.nanoTime();
+                List<Embedding> embeddings;
+                try {
+                    embeddings = embeddingModel.embedAll(batch).content();
+                } finally {
+                    context.getMetrics().recordEmbeddingBatch(System.nanoTime() - embeddingStartedAt);
+                }
                 progress += batch.size();
                 context.reporter().report(DocumentIngestJobPhase.EMBEDDING, progress, total);
 
@@ -75,17 +88,33 @@ public class DocumentPreprocessingService {
                     int vectorEnd = Math.min(vectorStart + vectorBatchSize, batch.size());
                     List<TextSegment> vectorSegments = batch.subList(vectorStart, vectorEnd);
                     List<Embedding> vectorEmbeddings = embeddings.subList(vectorStart, vectorEnd);
-                    embeddingStore.addAll(vectorEmbeddings, vectorSegments);
+                    long vectorWriteStartedAt = System.nanoTime();
+                    try {
+                        embeddingStore.addAll(vectorEmbeddings, vectorSegments);
+                    } finally {
+                        context.getMetrics().recordPgVectorWrite(System.nanoTime() - vectorWriteStartedAt);
+                    }
                     progress += vectorSegments.size();
                     context.reporter().report(DocumentIngestJobPhase.VECTOR_INDEXING, progress, total);
                 }
             }
 
-            elasticsearchChunkIndexService.indexSegments(
-                    sourceDocument,
-                    qualitySegments,
-                    safeBatchSize(context.getElasticsearchBulkBatchSize())
-            );
+            int elasticsearchBatchSize = safeBatchSize(context.getElasticsearchBulkBatchSize());
+            long elasticsearchWriteStartedAt = System.nanoTime();
+            try {
+                elasticsearchChunkIndexService.indexSegments(
+                        sourceDocument,
+                        qualitySegments,
+                        elasticsearchBatchSize
+                );
+            } finally {
+                context.getMetrics().recordElasticsearchWrite(
+                        System.nanoTime() - elasticsearchWriteStartedAt,
+                        elasticsearchChunkIndexService.isEnabled()
+                                ? batchCount(qualitySegments.size(), elasticsearchBatchSize)
+                                : 0
+                );
+            }
             progress = total;
             context.reporter().report(DocumentIngestJobPhase.BM25_INDEXING, progress, total);
             log.info("成功写入知识库索引，共 {} 条记录", qualitySegments.size());
@@ -237,5 +266,9 @@ public class DocumentPreprocessingService {
 
     private int safeBatchSize(Integer batchSize) {
         return batchSize == null || batchSize <= 0 ? 1 : batchSize;
+    }
+
+    private int batchCount(int itemCount, int batchSize) {
+        return itemCount == 0 ? 0 : (itemCount + batchSize - 1) / batchSize;
     }
 }

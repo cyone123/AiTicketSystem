@@ -81,6 +81,10 @@ public class ElasticsearchChunkIndexService {
         indexSegments(sourceDocument, segments, segments.size());
     }
 
+    public boolean isEnabled() {
+        return properties.isEnabled();
+    }
+
     public void indexSegments(SourceDocument sourceDocument, List<TextSegment> segments, int batchSize) {
         if (!properties.isEnabled() || segments.isEmpty()) {
             return;

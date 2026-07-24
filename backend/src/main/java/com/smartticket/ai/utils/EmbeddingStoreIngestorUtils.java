@@ -60,6 +60,14 @@ public class EmbeddingStoreIngestorUtils {
     public void ingest(SourceDocument sourceDocument,
                        DocumentIngestJob job,
                        IngestionProgressReporter progressReporter) {
+        long ingestionStartedAt = System.nanoTime();
+        IngestionRunContext context = IngestionRunContext.from(
+                job == null ? null : job.getId(),
+                job == null ? null : job.getIngestVersion(),
+                ingestionProperties,
+                progressReporter
+        );
+        boolean success = false;
         try {
             log.info("开始处理文档: {}", sourceDocument.getTitle());
 
@@ -71,20 +79,20 @@ public class EmbeddingStoreIngestorUtils {
 
             // 选择解析器
             DocumentParser documentParser = selectParser(extension);
-            progressReporter.report(DocumentIngestJobPhase.PARSING, 0, 0);
+            context.reporter().report(DocumentIngestJobPhase.PARSING, 0, 0);
 
             // 加载文档
-            Document document = FileSystemDocumentLoader.loadDocument(
-                    fileProperties.getLocation() + sourceDocument.getStorageName(),
-                    documentParser
-            );
-            progressReporter.report(DocumentIngestJobPhase.PARSING, 1, 1);
-            IngestionRunContext context = IngestionRunContext.from(
-                    job == null ? null : job.getId(),
-                    job == null ? null : job.getIngestVersion(),
-                    ingestionProperties,
-                    progressReporter
-            );
+            long parsingStartedAt = System.nanoTime();
+            Document document;
+            try {
+                document = FileSystemDocumentLoader.loadDocument(
+                        fileProperties.getLocation() + sourceDocument.getStorageName(),
+                        documentParser
+                );
+            } finally {
+                context.getMetrics().recordParsingDuration(System.nanoTime() - parsingStartedAt);
+            }
+            context.reporter().report(DocumentIngestJobPhase.PARSING, 1, 1);
             preprocessingService.ingestWithPreprocessing(document, sourceDocument, context);
 
             // 更新状态为已处理
@@ -97,10 +105,33 @@ public class EmbeddingStoreIngestorUtils {
             }
 
             log.info("文档处理完成: {}", sourceDocument.getTitle());
+            success = true;
 
         } catch (Exception e) {
             log.error("文档处理失败: {}, 错误: {}", sourceDocument.getTitle(), e.getMessage(), e);
             throw new RuntimeException("文档处理失败: " + e.getMessage(), e);
+        } finally {
+            context.getMetrics().recordIngestionDuration(System.nanoTime() - ingestionStartedAt);
+            log.info("文档入库指标: jobId={}, documentId={}, title={}, ingestVersion={}, success={}, "
+                            + "ingestionDurationMs={}, parsingDurationMs={}, preprocessingDurationMs={}, "
+                            + "embeddingDurationMs={}, embeddingBatchCount={}, pgVectorWriteDurationMs={}, "
+                            + "pgVectorWriteBatchCount={}, elasticsearchWriteDurationMs={}, "
+                            + "elasticsearchWriteBatchCount={}, chunkCount={}",
+                    job == null ? null : job.getId(),
+                    sourceDocument.getId(),
+                    sourceDocument.getTitle(),
+                    job == null ? null : job.getIngestVersion(),
+                    success,
+                    context.getMetrics().getIngestionDurationMs(),
+                    context.getMetrics().getParsingDurationMs(),
+                    context.getMetrics().getPreprocessingDurationMs(),
+                    context.getMetrics().getEmbeddingDurationMs(),
+                    context.getMetrics().getEmbeddingBatchCount(),
+                    context.getMetrics().getPgVectorWriteDurationMs(),
+                    context.getMetrics().getPgVectorWriteBatchCount(),
+                    context.getMetrics().getElasticsearchWriteDurationMs(),
+                    context.getMetrics().getElasticsearchWriteBatchCount(),
+                    context.getMetrics().getChunkCount());
         }
     }
 
