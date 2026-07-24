@@ -12,21 +12,35 @@ import com.smartticket.properties.DocumentIngestionProperties;
 import com.smartticket.service.impl.RagEvalDatasetServiceImpl;
 import com.smartticket.vo.DocumentIngestJobVO;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,7 +62,7 @@ class DocumentIngestJobServiceTest {
     }
 
     @Test
-    void submitCreatesPendingJobAndTriggersWorker() {
+    void submitCreatesPendingJobWithoutEnqueuingAnotherWorkerLoop() {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
         when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
@@ -63,8 +77,19 @@ class DocumentIngestJobServiceTest {
 
         assertEquals(99L, result.getId());
         assertEquals(DocumentIngestJobStatus.PENDING, result.getStatus());
-        verify(fixture.executor).execute(any(Runnable.class));
+        verify(fixture.executor, never()).execute(any(Runnable.class));
         verify(fixture.sourceDocumentMapper).update(any(Wrapper.class));
+    }
+
+    @Test
+    void applicationReadyStartsExactlyConfiguredWorkerCount() {
+        Fixture fixture = fixture();
+        fixture.properties.setWorkerCount(4);
+
+        fixture.service.processPendingOnStartup();
+        fixture.service.processPendingOnStartup();
+
+        verify(fixture.executor, times(4)).execute(any(Runnable.class));
     }
 
     @Test
@@ -84,18 +109,81 @@ class DocumentIngestJobServiceTest {
     }
 
     @Test
-    void processCandidatePublishesReadyVersionAfterSuccessfulIngestion() {
+    void processCandidatePublishesReadyVersionAfterSuccessfulFencedIngestion() {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
         DocumentIngestJob claimedJob = job(DocumentIngestJobStatus.RUNNING, 1);
-        when(fixture.jobMapper.claimJob(eq(3L), any(), any(), any(), eq(3), any())).thenReturn(1);
-        when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        stubSuccessfulClaim(fixture, claimedJob, document);
 
         fixture.service.processCandidate(3L);
 
+        assertNotNull(claimedJob.getLeaseToken());
+        assertFalse(claimedJob.getLeaseToken().isBlank());
         verify(fixture.ragEvalDatasetService).markCasesReviewNeededBySourceDocument(7L);
         verify(fixture.ingestorUtils, never()).deleteEmbeddingsByVersion("staged-v2");
+        verify(fixture.transactionTemplate, atLeastOnce()).execute(any());
+    }
+
+    @Test
+    void heartbeatRenewsLeaseEvenWhenIngestionEmitsNoProgress() {
+        Fixture fixture = fixture();
+        SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
+        DocumentIngestJob claimedJob = job(DocumentIngestJobStatus.RUNNING, 1);
+        AtomicReference<Runnable> heartbeat = new AtomicReference<>();
+        when(fixture.heartbeatExecutor.scheduleWithFixedDelay(
+                any(Runnable.class), anyLong(), anyLong(), any()))
+                .thenAnswer(invocation -> {
+                    heartbeat.set(invocation.getArgument(0));
+                    return fixture.scheduledFuture;
+                });
+        stubSuccessfulClaim(fixture, claimedJob, document);
+        when(fixture.jobMapper.renewLease(eq(3L), anyString(), anyString(), any(), any())).thenReturn(1);
+        doAnswer(invocation -> {
+            heartbeat.get().run();
+            return null;
+        }).when(fixture.ingestorUtils).ingest(eq(document), eq(claimedJob), any());
+
+        fixture.service.processCandidate(3L);
+
+        verify(fixture.jobMapper).renewLease(
+                eq(3L), eq(claimedJob.getLeaseOwner()), eq(claimedJob.getLeaseToken()), any(), any());
+    }
+
+    @Test
+    void staleProgressPreventsPublicationAndFailureCleanup() {
+        Fixture fixture = fixture();
+        SourceDocument document = sourceDocument(SourceDocumentStatus.READY, "ready-v1");
+        DocumentIngestJob claimedJob = job(DocumentIngestJobStatus.RUNNING, 1);
+        when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
+                .thenReturn(1);
+        when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
+        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        when(fixture.jobMapper.update(any(Wrapper.class))).thenReturn(0);
+
+        fixture.service.processCandidate(3L);
+
+        verify(fixture.transactionTemplate, times(1)).execute(any());
+        verify(fixture.ingestorUtils, never()).deleteEmbeddingsByVersion(anyString());
+        verify(fixture.ragEvalDatasetService, never()).markCasesReviewNeededBySourceDocument(any());
+    }
+
+    @Test
+    void staleCompletionDoesNotPublishOrCleanPreviousReadyVersion() {
+        Fixture fixture = fixture();
+        SourceDocument document = sourceDocument(SourceDocumentStatus.READY, "ready-v1");
+        DocumentIngestJob claimedJob = job(DocumentIngestJobStatus.RUNNING, 1);
+        when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
+                .thenReturn(1);
+        when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
+        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        when(fixture.jobMapper.update(any(Wrapper.class))).thenReturn(1, 0);
+        when(fixture.sourceDocumentMapper.update(any(Wrapper.class))).thenReturn(1);
+
+        fixture.service.processCandidate(3L);
+
+        verify(fixture.transactionTemplate, times(2)).execute(any());
+        verify(fixture.ingestorUtils, never()).deleteEmbeddingsByVersion("ready-v1");
+        verify(fixture.ragEvalDatasetService, never()).markCasesReviewNeededBySourceDocument(any());
     }
 
     @Test
@@ -103,30 +191,62 @@ class DocumentIngestJobServiceTest {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.READY, "ready-v1");
         DocumentIngestJob claimedJob = job(DocumentIngestJobStatus.RUNNING, 3);
-        when(fixture.jobMapper.claimJob(eq(3L), any(), any(), any(), eq(3), any())).thenReturn(1);
-        when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        stubSuccessfulClaim(fixture, claimedJob, document);
+        when(fixture.jobMapper.renewLease(eq(3L), anyString(), anyString(), any(), any())).thenReturn(1);
         doThrow(new IllegalStateException("embedding down")).when(fixture.ingestorUtils)
                 .ingest(eq(document), eq(claimedJob), any());
 
         fixture.service.processCandidate(3L);
 
         verify(fixture.ingestorUtils).deleteEmbeddingsByVersion("staged-v2");
-        verify(fixture.sourceDocumentMapper, org.mockito.Mockito.atLeastOnce()).update(any(Wrapper.class));
+        verify(fixture.sourceDocumentMapper, atLeastOnce()).update(any(Wrapper.class));
+    }
+
+    @Test
+    void staleFailedAttemptDoesNotDeleteStagedVersion() {
+        Fixture fixture = fixture();
+        SourceDocument document = sourceDocument(SourceDocumentStatus.READY, "ready-v1");
+        DocumentIngestJob claimedJob = job(DocumentIngestJobStatus.RUNNING, 1);
+        when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
+                .thenReturn(1);
+        when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
+        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        when(fixture.jobMapper.renewLease(eq(3L), anyString(), anyString(), any(), any())).thenReturn(0);
+        doThrow(new IllegalStateException("embedding down")).when(fixture.ingestorUtils)
+                .ingest(eq(document), eq(claimedJob), any());
+
+        fixture.service.processCandidate(3L);
+
+        verify(fixture.ingestorUtils, never()).deleteEmbeddingsByVersion(anyString());
     }
 
     @Test
     void drainClaimableJobsProcessesPendingCandidatesAfterRestart() {
         Fixture fixture = fixture();
         DocumentIngestJob pending = job(DocumentIngestJobStatus.PENDING, 0);
-        when(fixture.jobMapper.selectClaimableJobs(any(), eq(3), anyInt())).thenReturn(List.of(pending));
-        when(fixture.jobMapper.claimJob(eq(3L), any(), any(), any(), eq(3), any())).thenReturn(0);
+        when(fixture.jobMapper.selectClaimableJobs(any(), eq(3), eq(1)))
+                .thenReturn(List.of(pending), List.of());
+        when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
+                .thenReturn(0);
 
         fixture.service.drainClaimableJobs();
 
-        verify(fixture.jobMapper).claimJob(eq(3L), any(), any(), any(), eq(3), any());
+        verify(fixture.jobMapper).claimJob(
+                eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString());
     }
 
+    private void stubSuccessfulClaim(Fixture fixture,
+                                     DocumentIngestJob claimedJob,
+                                     SourceDocument document) {
+        when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
+                .thenReturn(1);
+        when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
+        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        when(fixture.jobMapper.update(any(Wrapper.class))).thenReturn(1);
+        when(fixture.sourceDocumentMapper.update(any(Wrapper.class))).thenReturn(1);
+    }
+
+    @SuppressWarnings("unchecked")
     private Fixture fixture() {
         DocumentIngestJobService service = new DocumentIngestJobService();
         DocumentIngestJobMapper jobMapper = mock(DocumentIngestJobMapper.class);
@@ -135,17 +255,39 @@ class DocumentIngestJobServiceTest {
         DocumentIngestionProperties properties = new DocumentIngestionProperties();
         properties.setRetryLimit(3);
         properties.setLeaseTimeoutSeconds(300);
-        properties.setPollBatchSize(4);
+        properties.setWorkerCount(4);
         RagEvalDatasetServiceImpl ragEvalDatasetService = mock(RagEvalDatasetServiceImpl.class);
         Executor executor = mock(Executor.class);
+        ScheduledExecutorService heartbeatExecutor = mock(ScheduledExecutorService.class);
+        ScheduledFuture<?> scheduledFuture = mock(ScheduledFuture.class);
+        doReturn(scheduledFuture).when(heartbeatExecutor).scheduleWithFixedDelay(
+                any(Runnable.class), anyLong(), anyLong(), any());
+        TransactionTemplate transactionTemplate = mock(TransactionTemplate.class);
+        when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
+            TransactionCallback<?> callback = invocation.getArgument(0);
+            return callback.doInTransaction(mock(TransactionStatus.class));
+        });
 
         ReflectionTestUtils.setField(service, "jobMapper", jobMapper);
         ReflectionTestUtils.setField(service, "sourceDocumentMapper", sourceDocumentMapper);
         ReflectionTestUtils.setField(service, "ingestorUtils", ingestorUtils);
         ReflectionTestUtils.setField(service, "properties", properties);
         ReflectionTestUtils.setField(service, "ragEvalDatasetService", ragEvalDatasetService);
+        ReflectionTestUtils.setField(service, "transactionTemplate", transactionTemplate);
         ReflectionTestUtils.setField(service, "documentIngestExecutor", executor);
-        return new Fixture(service, jobMapper, sourceDocumentMapper, ingestorUtils, ragEvalDatasetService, executor);
+        ReflectionTestUtils.setField(service, "heartbeatExecutor", heartbeatExecutor);
+        return new Fixture(
+                service,
+                jobMapper,
+                sourceDocumentMapper,
+                ingestorUtils,
+                ragEvalDatasetService,
+                properties,
+                executor,
+                heartbeatExecutor,
+                scheduledFuture,
+                transactionTemplate
+        );
     }
 
     private SourceDocument sourceDocument(Integer status, String readyVersion) {
@@ -175,6 +317,10 @@ class DocumentIngestJobServiceTest {
                            SourceDocumentMapper sourceDocumentMapper,
                            EmbeddingStoreIngestorUtils ingestorUtils,
                            RagEvalDatasetServiceImpl ragEvalDatasetService,
-                           Executor executor) {
+                           DocumentIngestionProperties properties,
+                           Executor executor,
+                           ScheduledExecutorService heartbeatExecutor,
+                           ScheduledFuture<?> scheduledFuture,
+                           TransactionTemplate transactionTemplate) {
     }
 }

@@ -1,5 +1,7 @@
 package com.smartticket.ai.config;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import com.smartticket.properties.EmbeddingStoreProperties;
 import com.smartticket.ai.aggregator.ResilientContentAggregator;
 import com.smartticket.ai.aggregator.RrfContentAggregator;
@@ -60,14 +62,33 @@ public class RagConfiguration {
     @Resource
     private RerankerProperties rerankerProperties;
 
+    @Bean(name = "pgVectorDataSource", destroyMethod = "close")
+    public PgVectorDataSourceHolder pgVectorDataSource() {
+        HikariConfig config = new HikariConfig();
+        config.setPoolName("pgvector-pool");
+        config.setJdbcUrl("jdbc:postgresql://%s:%d/%s".formatted(
+                storeProperties.getHost(),
+                storeProperties.getPort(),
+                storeProperties.getDatabase()
+        ));
+        config.setUsername(storeProperties.getUser());
+        config.setPassword(storeProperties.getPassword());
+        int maximumPoolSize = Math.max(1, storeProperties.getMaximumPoolSize());
+        config.setMaximumPoolSize(maximumPoolSize);
+        config.setMinimumIdle(Math.min(maximumPoolSize, Math.max(0, storeProperties.getMinimumIdle())));
+        config.setConnectionTimeout(storeProperties.getConnectionTimeoutMs());
+        config.setIdleTimeout(storeProperties.getIdleTimeoutMs());
+        config.setMaxLifetime(storeProperties.getMaxLifetimeMs());
+        config.setInitializationFailTimeout(-1);
+        config.addDataSourceProperty("reWriteBatchedInserts", "true");
+        return new PgVectorDataSourceHolder(new HikariDataSource(config));
+    }
+
     @Bean
-    public PgVectorEmbeddingStore pgVectorEmbeddingStore(){
-        return PgVectorEmbeddingStore.builder()
-                .host(storeProperties.getHost())
-                .port(storeProperties.getPort())
-                .database(storeProperties.getDatabase())
-                .user(storeProperties.getUser())
-                .password(storeProperties.getPassword())
+    public PgVectorEmbeddingStore pgVectorEmbeddingStore(
+            @Qualifier("pgVectorDataSource") PgVectorDataSourceHolder pgVectorDataSource) {
+        return PgVectorEmbeddingStore.datasourceBuilder()
+                .datasource(pgVectorDataSource.dataSource())
                 .dimension(storeProperties.getDimension())
                 .table(storeProperties.getTable())
                 .build();

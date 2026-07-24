@@ -70,6 +70,8 @@ public class DocumentPreprocessingService {
             int progress = 0;
             int embeddingBatchSize = safeBatchSize(context.getEmbeddingBatchSize());
             int vectorBatchSize = safeBatchSize(context.getVectorWriteBatchSize());
+            List<Embedding> allEmbeddings = new ArrayList<>(qualitySegments.size());
+            List<TextSegment> allSegments = new ArrayList<>(qualitySegments.size());
 
             for (int start = 0; start < qualitySegments.size(); start += embeddingBatchSize) {
                 int end = Math.min(start + embeddingBatchSize, qualitySegments.size());
@@ -81,22 +83,28 @@ public class DocumentPreprocessingService {
                 } finally {
                     context.getMetrics().recordEmbeddingBatch(System.nanoTime() - embeddingStartedAt);
                 }
+                if (embeddings.size() != batch.size()) {
+                    throw new IllegalStateException("Embedding结果数量与文本片段数量不一致: "
+                            + embeddings.size() + " != " + batch.size());
+                }
+                allEmbeddings.addAll(embeddings);
+                allSegments.addAll(batch);
                 progress += batch.size();
                 context.reporter().report(DocumentIngestJobPhase.EMBEDDING, progress, total);
+            }
 
-                for (int vectorStart = 0; vectorStart < batch.size(); vectorStart += vectorBatchSize) {
-                    int vectorEnd = Math.min(vectorStart + vectorBatchSize, batch.size());
-                    List<TextSegment> vectorSegments = batch.subList(vectorStart, vectorEnd);
-                    List<Embedding> vectorEmbeddings = embeddings.subList(vectorStart, vectorEnd);
-                    long vectorWriteStartedAt = System.nanoTime();
-                    try {
-                        embeddingStore.addAll(vectorEmbeddings, vectorSegments);
-                    } finally {
-                        context.getMetrics().recordPgVectorWrite(System.nanoTime() - vectorWriteStartedAt);
-                    }
-                    progress += vectorSegments.size();
-                    context.reporter().report(DocumentIngestJobPhase.VECTOR_INDEXING, progress, total);
+            for (int vectorStart = 0; vectorStart < allSegments.size(); vectorStart += vectorBatchSize) {
+                int vectorEnd = Math.min(vectorStart + vectorBatchSize, allSegments.size());
+                List<TextSegment> vectorSegments = allSegments.subList(vectorStart, vectorEnd);
+                List<Embedding> vectorEmbeddings = allEmbeddings.subList(vectorStart, vectorEnd);
+                long vectorWriteStartedAt = System.nanoTime();
+                try {
+                    embeddingStore.addAll(vectorEmbeddings, vectorSegments);
+                } finally {
+                    context.getMetrics().recordPgVectorWrite(System.nanoTime() - vectorWriteStartedAt);
                 }
+                progress += vectorSegments.size();
+                context.reporter().report(DocumentIngestJobPhase.VECTOR_INDEXING, progress, total);
             }
 
             int elasticsearchBatchSize = safeBatchSize(context.getElasticsearchBulkBatchSize());

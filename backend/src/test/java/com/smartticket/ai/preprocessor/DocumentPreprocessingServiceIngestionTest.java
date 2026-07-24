@@ -94,7 +94,7 @@ class DocumentPreprocessingServiceIngestionTest {
         List<Embedding> secondEmbeddings = List.of(Embedding.from(new float[]{0.3f}));
         IngestionRunContext context = IngestionRunContext.builder()
                 .embeddingBatchSize(2)
-                .vectorWriteBatchSize(1)
+                .vectorWriteBatchSize(3)
                 .elasticsearchBulkBatchSize(2)
                 .maxChunkCount(10)
                 .progressReporter(IngestionProgressReporter.noop())
@@ -112,13 +112,14 @@ class DocumentPreprocessingServiceIngestionTest {
 
         verify(embeddingModel).embedAll(segments.subList(0, 2));
         verify(embeddingModel).embedAll(segments.subList(2, 3));
-        verify(embeddingStore).addAll(firstEmbeddings.subList(0, 1), segments.subList(0, 1));
-        verify(embeddingStore).addAll(firstEmbeddings.subList(1, 2), segments.subList(1, 2));
-        verify(embeddingStore).addAll(secondEmbeddings, segments.subList(2, 3));
+        verify(embeddingStore).addAll(
+                List.of(firstEmbeddings.get(0), firstEmbeddings.get(1), secondEmbeddings.get(0)),
+                segments
+        );
         verify(chunkIndexService).indexSegments(sourceDocument, segments, 2);
         assertEquals(3, context.getMetrics().getChunkCount());
         assertEquals(2, context.getMetrics().getEmbeddingBatchCount());
-        assertEquals(3, context.getMetrics().getPgVectorWriteBatchCount());
+        assertEquals(1, context.getMetrics().getPgVectorWriteBatchCount());
         assertEquals(2, context.getMetrics().getElasticsearchWriteBatchCount());
         assertTrue(context.getMetrics().getEmbeddingDurationMs() >= 0);
         assertTrue(context.getMetrics().getPgVectorWriteDurationMs() >= 0);

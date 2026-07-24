@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS document_ingest_job (
     progress_total INT NOT NULL DEFAULT 0,
     ingest_version VARCHAR(64) NOT NULL,
     lease_owner VARCHAR(128) NULL,
+    lease_token VARCHAR(64) NULL,
     lease_until DATETIME NULL,
     error_message VARCHAR(1000) NULL,
     active_flag TINYINT NULL DEFAULT 1,

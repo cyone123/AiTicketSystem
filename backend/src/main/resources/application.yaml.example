@@ -50,8 +50,26 @@ embedding-store:
   database: ${PGVECTOR_DATABASE:postgres}
   dimension: ${PGVECTOR_DIMENSION:1024}
   table: ${PGVECTOR_TABLE:handbook}
+  maximum-pool-size: ${PGVECTOR_MAXIMUM_POOL_SIZE:8}
+  minimum-idle: ${PGVECTOR_MINIMUM_IDLE:1}
+  connection-timeout-ms: ${PGVECTOR_CONNECTION_TIMEOUT_MS:10000}
+  idle-timeout-ms: ${PGVECTOR_IDLE_TIMEOUT_MS:600000}
+  max-lifetime-ms: ${PGVECTOR_MAX_LIFETIME_MS:1800000}
 
 rag:
+  ingestion:
+    worker-count: ${RAG_INGESTION_WORKER_COUNT:4}
+    heartbeat-thread-count: ${RAG_INGESTION_HEARTBEAT_THREADS:1}
+    heartbeat-interval-seconds: ${RAG_INGESTION_HEARTBEAT_INTERVAL_SECONDS:30}
+    lease-timeout-seconds: ${RAG_INGESTION_LEASE_TIMEOUT_SECONDS:300}
+    retry-limit: ${RAG_INGESTION_RETRY_LIMIT:3}
+    poll-delay-ms: ${RAG_INGESTION_POLL_DELAY_MS:5000}
+    progress-min-interval-ms: ${RAG_INGESTION_PROGRESS_MIN_INTERVAL_MS:2000}
+    progress-min-percent: ${RAG_INGESTION_PROGRESS_MIN_PERCENT:5}
+    embedding-batch-size: ${RAG_INGESTION_EMBEDDING_BATCH_SIZE:55}
+    vector-write-batch-size: ${RAG_INGESTION_VECTOR_WRITE_BATCH_SIZE:55}
+    elasticsearch-bulk-batch-size: ${RAG_INGESTION_ELASTICSEARCH_BATCH_SIZE:100}
+    max-chunk-count: ${RAG_INGESTION_MAX_CHUNK_COUNT:5000}
   elasticsearch:
     enabled: ${RAG_ELASTICSEARCH_ENABLED:false}
     base-url: ${RAG_ELASTICSEARCH_BASE_URL:http://localhost:9200}

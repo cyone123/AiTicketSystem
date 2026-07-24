@@ -30,6 +30,7 @@ public class DocumentIngestJob implements Serializable {
     private Integer progressTotal;
     private String ingestVersion;
     private String leaseOwner;
+    private String leaseToken;
     private LocalDateTime leaseUntil;
     private String errorMessage;
     private Integer activeFlag;

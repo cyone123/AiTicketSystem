@@ -15,4 +15,9 @@ public class EmbeddingStoreProperties {
     private String database;
     private String table;
     private Integer dimension;
+    private Integer maximumPoolSize = 8;
+    private Integer minimumIdle = 1;
+    private Long connectionTimeoutMs = 10000L;
+    private Long idleTimeoutMs = 600000L;
+    private Long maxLifetimeMs = 1800000L;
 }

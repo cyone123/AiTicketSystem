@@ -45,6 +45,7 @@ public interface DocumentIngestJobMapper extends BaseMapper<DocumentIngestJob> {
                 phase = #{phase},
                 attempt_count = attempt_count + 1,
                 lease_owner = #{workerId},
+                lease_token = #{leaseToken},
                 lease_until = #{leaseUntil},
                 started_at = COALESCE(started_at, #{now}),
                 update_time = #{now}
@@ -59,8 +60,24 @@ public interface DocumentIngestJobMapper extends BaseMapper<DocumentIngestJob> {
             """)
     int claimJob(@Param("id") Long id,
                  @Param("workerId") String workerId,
+                 @Param("leaseToken") String leaseToken,
                  @Param("leaseUntil") LocalDateTime leaseUntil,
                  @Param("now") LocalDateTime now,
                  @Param("retryLimit") Integer retryLimit,
                  @Param("phase") String phase);
+
+    @Update("""
+            UPDATE document_ingest_job
+            SET lease_until = #{leaseUntil},
+                update_time = #{now}
+            WHERE id = #{id}
+              AND status = 'RUNNING'
+              AND lease_owner = #{workerId}
+              AND lease_token = #{leaseToken}
+            """)
+    int renewLease(@Param("id") Long id,
+                   @Param("workerId") String workerId,
+                   @Param("leaseToken") String leaseToken,
+                   @Param("leaseUntil") LocalDateTime leaseUntil,
+                   @Param("now") LocalDateTime now);
 }
