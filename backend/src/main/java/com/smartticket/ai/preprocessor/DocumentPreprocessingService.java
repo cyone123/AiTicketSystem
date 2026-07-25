@@ -12,10 +12,17 @@ import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.Future;
 
 /**
  * 增强的文档预处理服务
@@ -36,6 +43,10 @@ public class DocumentPreprocessingService {
 
     @Resource
     private ElasticsearchChunkIndexService elasticsearchChunkIndexService;
+
+    @Resource
+    @Qualifier("documentEmbeddingExecutor")
+    private Executor embeddingExecutor;
 
     /**
      * 完整的文档预处理+入库流程
@@ -66,46 +77,26 @@ public class DocumentPreprocessingService {
                                         List<TextSegment> qualitySegments,
                                         IngestionRunContext context) {
         if (!qualitySegments.isEmpty()) {
-            int total = qualitySegments.size() * 3;
-            int progress = 0;
+            int chunkCount = qualitySegments.size();
+            int total = chunkCount * 3;
             int embeddingBatchSize = safeBatchSize(context.getEmbeddingBatchSize());
             int vectorBatchSize = safeBatchSize(context.getVectorWriteBatchSize());
-            List<Embedding> allEmbeddings = new ArrayList<>(qualitySegments.size());
-            List<TextSegment> allSegments = new ArrayList<>(qualitySegments.size());
+            int maxInFlight = effectiveMaxInFlight(context);
+            VectorBatchAccumulator accumulator = new VectorBatchAccumulator(
+                    vectorBatchSize,
+                    (embeddings, segments) -> writeVectorBatch(embeddings, segments, context)
+            );
 
-            for (int start = 0; start < qualitySegments.size(); start += embeddingBatchSize) {
-                int end = Math.min(start + embeddingBatchSize, qualitySegments.size());
-                List<TextSegment> batch = qualitySegments.subList(start, end);
-                long embeddingStartedAt = System.nanoTime();
-                List<Embedding> embeddings;
-                try {
-                    embeddings = embeddingModel.embedAll(batch).content();
-                } finally {
-                    context.getMetrics().recordEmbeddingBatch(System.nanoTime() - embeddingStartedAt);
-                }
-                if (embeddings.size() != batch.size()) {
-                    throw new IllegalStateException("Embedding结果数量与文本片段数量不一致: "
-                            + embeddings.size() + " != " + batch.size());
-                }
-                allEmbeddings.addAll(embeddings);
-                allSegments.addAll(batch);
-                progress += batch.size();
-                context.reporter().report(DocumentIngestJobPhase.EMBEDDING, progress, total);
-            }
-
-            for (int vectorStart = 0; vectorStart < allSegments.size(); vectorStart += vectorBatchSize) {
-                int vectorEnd = Math.min(vectorStart + vectorBatchSize, allSegments.size());
-                List<TextSegment> vectorSegments = allSegments.subList(vectorStart, vectorEnd);
-                List<Embedding> vectorEmbeddings = allEmbeddings.subList(vectorStart, vectorEnd);
-                long vectorWriteStartedAt = System.nanoTime();
-                try {
-                    embeddingStore.addAll(vectorEmbeddings, vectorSegments);
-                } finally {
-                    context.getMetrics().recordPgVectorWrite(System.nanoTime() - vectorWriteStartedAt);
-                }
-                progress += vectorSegments.size();
-                context.reporter().report(DocumentIngestJobPhase.VECTOR_INDEXING, progress, total);
-            }
+            runEmbeddingPipeline(
+                    qualitySegments,
+                    embeddingBatchSize,
+                    maxInFlight,
+                    total,
+                    accumulator,
+                    context
+            );
+            accumulator.flush();
+            context.reporter().report(DocumentIngestJobPhase.VECTOR_INDEXING, chunkCount * 2, total);
 
             int elasticsearchBatchSize = safeBatchSize(context.getElasticsearchBulkBatchSize());
             long elasticsearchWriteStartedAt = System.nanoTime();
@@ -123,12 +114,114 @@ public class DocumentPreprocessingService {
                                 : 0
                 );
             }
-            progress = total;
-            context.reporter().report(DocumentIngestJobPhase.BM25_INDEXING, progress, total);
+            context.reporter().report(DocumentIngestJobPhase.BM25_INDEXING, total, total);
             log.info("成功写入知识库索引，共 {} 条记录", qualitySegments.size());
         } else {
             log.warn("没有有效的文本片段可以入库");
         }
+    }
+
+    private void runEmbeddingPipeline(List<TextSegment> segments,
+                                      int embeddingBatchSize,
+                                      int maxInFlight,
+                                      int totalProgress,
+                                      VectorBatchAccumulator accumulator,
+                                      IngestionRunContext context) {
+        ExecutorCompletionService<EmbeddingBatchResult> completionService =
+                new ExecutorCompletionService<>(embeddingExecutor);
+        Set<Future<EmbeddingBatchResult>> active = new HashSet<>();
+        int nextStart = 0;
+        int embeddedCount = 0;
+
+        try {
+            while (nextStart < segments.size() && active.size() < maxInFlight) {
+                nextStart = submitEmbeddingBatch(
+                        segments, nextStart, embeddingBatchSize, completionService, active, context);
+            }
+
+            while (!active.isEmpty()) {
+                Future<EmbeddingBatchResult> completed = completionService.take();
+                active.remove(completed);
+                EmbeddingBatchResult result = completed.get();
+
+                if (nextStart < segments.size()) {
+                    nextStart = submitEmbeddingBatch(
+                            segments, nextStart, embeddingBatchSize, completionService, active, context);
+                }
+
+                embeddedCount += result.segments().size();
+                context.reporter().report(
+                        DocumentIngestJobPhase.EMBEDDING,
+                        embeddedCount,
+                        totalProgress
+                );
+                accumulator.addAll(result.embeddings(), result.segments());
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Embedding流水线被中断", e);
+        } catch (ExecutionException e) {
+            throw propagateEmbeddingFailure(e.getCause());
+        } finally {
+            active.forEach(future -> future.cancel(true));
+        }
+    }
+
+    private int submitEmbeddingBatch(List<TextSegment> segments,
+                                     int start,
+                                     int embeddingBatchSize,
+                                     ExecutorCompletionService<EmbeddingBatchResult> completionService,
+                                     Set<Future<EmbeddingBatchResult>> active,
+                                     IngestionRunContext context) {
+        int end = Math.min(start + embeddingBatchSize, segments.size());
+        List<TextSegment> batch = List.copyOf(segments.subList(start, end));
+        Future<EmbeddingBatchResult> future = completionService.submit(() -> embedBatch(batch, context));
+        active.add(future);
+        return end;
+    }
+
+    private EmbeddingBatchResult embedBatch(List<TextSegment> segments, IngestionRunContext context) {
+        long startedAt = System.nanoTime();
+        try {
+            List<Embedding> embeddings = embeddingModel.embedAll(segments).content();
+            if (embeddings.size() != segments.size()) {
+                throw new IllegalStateException("Embedding结果数量与文本片段数量不一致: "
+                        + embeddings.size() + " != " + segments.size());
+            }
+            return new EmbeddingBatchResult(segments, embeddings);
+        } finally {
+            context.getMetrics().recordEmbeddingBatch(System.nanoTime() - startedAt);
+        }
+    }
+
+    private void writeVectorBatch(List<Embedding> embeddings,
+                                  List<TextSegment> segments,
+                                  IngestionRunContext context) {
+        long startedAt = System.nanoTime();
+        try {
+            embeddingStore.addAll(embeddings, segments);
+        } finally {
+            context.getMetrics().recordPgVectorWrite(System.nanoTime() - startedAt);
+        }
+    }
+
+    private int effectiveMaxInFlight(IngestionRunContext context) {
+        int configured = safeBatchSize(context.getEmbeddingMaxInFlightPerDocument());
+        int globalConcurrency = safeBatchSize(context.getEmbeddingConcurrency());
+        return Math.min(configured, globalConcurrency);
+    }
+
+    private RuntimeException propagateEmbeddingFailure(Throwable cause) {
+        if (cause instanceof RuntimeException runtimeException) {
+            return runtimeException;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        return new IllegalStateException("Embedding批次执行失败", cause);
+    }
+
+    private record EmbeddingBatchResult(List<TextSegment> segments, List<Embedding> embeddings) {
     }
 
     /**

@@ -18,74 +18,74 @@ public class IngestionMetrics {
     private int elasticsearchWriteBatchCount;
     private int chunkCount;
 
-    public void recordIngestionDuration(long elapsedNanos) {
+    public synchronized void recordIngestionDuration(long elapsedNanos) {
         ingestionDurationMs = toMillis(elapsedNanos);
     }
 
-    public void recordParsingDuration(long elapsedNanos) {
+    public synchronized void recordParsingDuration(long elapsedNanos) {
         parsingDurationMs += toMillis(elapsedNanos);
     }
 
-    public void recordPreprocessingDuration(long elapsedNanos) {
+    public synchronized void recordPreprocessingDuration(long elapsedNanos) {
         preprocessingDurationMs += toMillis(elapsedNanos);
     }
 
-    public void recordEmbeddingBatch(long elapsedNanos) {
+    public synchronized void recordEmbeddingBatch(long elapsedNanos) {
         embeddingBatchCount++;
         embeddingDurationMs += toMillis(elapsedNanos);
     }
 
-    public void recordPgVectorWrite(long elapsedNanos) {
+    public synchronized void recordPgVectorWrite(long elapsedNanos) {
         pgVectorWriteBatchCount++;
         pgVectorWriteDurationMs += toMillis(elapsedNanos);
     }
 
-    public void recordElasticsearchWrite(long elapsedNanos, int batchCount) {
+    public synchronized void recordElasticsearchWrite(long elapsedNanos, int batchCount) {
         elasticsearchWriteBatchCount += Math.max(0, batchCount);
         elasticsearchWriteDurationMs += toMillis(elapsedNanos);
     }
 
-    public long getIngestionDurationMs() {
+    public synchronized long getIngestionDurationMs() {
         return ingestionDurationMs;
     }
 
-    public long getParsingDurationMs() {
+    public synchronized long getParsingDurationMs() {
         return parsingDurationMs;
     }
 
-    public long getPreprocessingDurationMs() {
+    public synchronized long getPreprocessingDurationMs() {
         return preprocessingDurationMs;
     }
 
-    public long getEmbeddingDurationMs() {
+    public synchronized long getEmbeddingDurationMs() {
         return embeddingDurationMs;
     }
 
-    public long getPgVectorWriteDurationMs() {
+    public synchronized long getPgVectorWriteDurationMs() {
         return pgVectorWriteDurationMs;
     }
 
-    public long getElasticsearchWriteDurationMs() {
+    public synchronized long getElasticsearchWriteDurationMs() {
         return elasticsearchWriteDurationMs;
     }
 
-    public int getEmbeddingBatchCount() {
+    public synchronized int getEmbeddingBatchCount() {
         return embeddingBatchCount;
     }
 
-    public int getPgVectorWriteBatchCount() {
+    public synchronized int getPgVectorWriteBatchCount() {
         return pgVectorWriteBatchCount;
     }
 
-    public int getElasticsearchWriteBatchCount() {
+    public synchronized int getElasticsearchWriteBatchCount() {
         return elasticsearchWriteBatchCount;
     }
 
-    public int getChunkCount() {
+    public synchronized int getChunkCount() {
         return chunkCount;
     }
 
-    public void setChunkCount(int chunkCount) {
+    public synchronized void setChunkCount(int chunkCount) {
         this.chunkCount = Math.max(0, chunkCount);
     }
 

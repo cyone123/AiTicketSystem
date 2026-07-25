@@ -11,6 +11,8 @@ public class IngestionRunContext {
     private Long jobId;
     private String ingestVersion;
     private Integer embeddingBatchSize;
+    private Integer embeddingConcurrency;
+    private Integer embeddingMaxInFlightPerDocument;
     private Integer vectorWriteBatchSize;
     private Integer elasticsearchBulkBatchSize;
     private Integer maxChunkCount;
@@ -31,6 +33,8 @@ public class IngestionRunContext {
                 .jobId(jobId)
                 .ingestVersion(ingestVersion)
                 .embeddingBatchSize(properties.getEmbeddingBatchSize())
+                .embeddingConcurrency(properties.getEmbeddingConcurrency())
+                .embeddingMaxInFlightPerDocument(properties.getEmbeddingMaxInFlightPerDocument())
                 .vectorWriteBatchSize(properties.getVectorWriteBatchSize())
                 .elasticsearchBulkBatchSize(properties.getElasticsearchBulkBatchSize())
                 .maxChunkCount(properties.getMaxChunkCount())

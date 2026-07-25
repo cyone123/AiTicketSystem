@@ -46,6 +46,21 @@ public class AsyncConfig {
         return executor;
     }
 
+    @Bean("documentEmbeddingExecutor")
+    public Executor documentEmbeddingExecutor(DocumentIngestionProperties properties) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        int concurrency = Math.max(1, properties.getEmbeddingConcurrency());
+        executor.setCorePoolSize(concurrency);
+        executor.setMaxPoolSize(concurrency);
+        executor.setQueueCapacity(Math.max(0, properties.getEmbeddingQueueCapacity()));
+        executor.setThreadNamePrefix("document-embedding-");
+        executor.setRejectedExecutionHandler(new BlockingRejectedExecutionHandler());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(30);
+        executor.initialize();
+        return executor;
+    }
+
     @Bean(name = "documentIngestHeartbeatExecutor", destroyMethod = "shutdown")
     public ScheduledExecutorService documentIngestHeartbeatExecutor(DocumentIngestionProperties properties) {
         AtomicInteger sequence = new AtomicInteger();

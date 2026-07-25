@@ -45,6 +45,7 @@ class DocumentPreprocessingServiceIngestionTest {
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
         ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
+        ReflectionTestUtils.setField(service, "embeddingExecutor", (java.util.concurrent.Executor) Runnable::run);
 
         service.ingestWithPreprocessing(document, sourceDocument);
 
@@ -70,6 +71,7 @@ class DocumentPreprocessingServiceIngestionTest {
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
         ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
+        ReflectionTestUtils.setField(service, "embeddingExecutor", (java.util.concurrent.Executor) Runnable::run);
 
         assertThrows(IllegalStateException.class,
                 () -> service.ingestWithPreprocessing(document, sourceDocument));
@@ -94,6 +96,8 @@ class DocumentPreprocessingServiceIngestionTest {
         List<Embedding> secondEmbeddings = List.of(Embedding.from(new float[]{0.3f}));
         IngestionRunContext context = IngestionRunContext.builder()
                 .embeddingBatchSize(2)
+                .embeddingConcurrency(2)
+                .embeddingMaxInFlightPerDocument(2)
                 .vectorWriteBatchSize(3)
                 .elasticsearchBulkBatchSize(2)
                 .maxChunkCount(10)
@@ -107,6 +111,7 @@ class DocumentPreprocessingServiceIngestionTest {
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
         ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
+        ReflectionTestUtils.setField(service, "embeddingExecutor", (java.util.concurrent.Executor) Runnable::run);
 
         service.ingestWithPreprocessing(document, sourceDocument, context);
 

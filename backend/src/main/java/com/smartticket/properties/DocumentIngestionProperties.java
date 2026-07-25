@@ -17,6 +17,9 @@ public class DocumentIngestionProperties {
     private Integer pollDelayMs = 5000;
     private Integer progressMinIntervalMs = 2000;
     private Integer progressMinPercent = 5;
+    private Integer embeddingConcurrency = 4;
+    private Integer embeddingQueueCapacity = 8;
+    private Integer embeddingMaxInFlightPerDocument = 2;
     private Integer embeddingBatchSize = 8;
     private Integer vectorWriteBatchSize = 8;
     private Integer elasticsearchBulkBatchSize = 100;

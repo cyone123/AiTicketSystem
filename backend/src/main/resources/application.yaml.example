@@ -66,6 +66,9 @@ rag:
     poll-delay-ms: ${RAG_INGESTION_POLL_DELAY_MS:5000}
     progress-min-interval-ms: ${RAG_INGESTION_PROGRESS_MIN_INTERVAL_MS:2000}
     progress-min-percent: ${RAG_INGESTION_PROGRESS_MIN_PERCENT:5}
+    embedding-concurrency: ${RAG_INGESTION_EMBEDDING_CONCURRENCY:4}
+    embedding-queue-capacity: ${RAG_INGESTION_EMBEDDING_QUEUE_CAPACITY:8}
+    embedding-max-in-flight-per-document: ${RAG_INGESTION_EMBEDDING_MAX_IN_FLIGHT_PER_DOCUMENT:2}
     embedding-batch-size: ${RAG_INGESTION_EMBEDDING_BATCH_SIZE:55}
     vector-write-batch-size: ${RAG_INGESTION_VECTOR_WRITE_BATCH_SIZE:55}
     elasticsearch-bulk-batch-size: ${RAG_INGESTION_ELASTICSEARCH_BATCH_SIZE:100}
