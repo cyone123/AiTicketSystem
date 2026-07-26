@@ -11,9 +11,9 @@
         <el-menu
           :default-active="currentRoutePath"
           class="menu-vertical"
-          background-color="#304156"
-          text-color="#bfcbd9"
-          active-text-color="#409EFF"
+          background-color="#122F2B"
+          text-color="#AECBC4"
+          active-text-color="#5EEAD4"
           router
         >
           <el-menu-item index="/admin/knowledge" >
@@ -128,7 +128,7 @@ const logout = () => {
 
 /* 侧边栏样式 */
 .sidebar {
-  background-color: #304156; /* 深色主题 */
+  background-color: var(--surface-dark); /* 全站统一的深松绿 */
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -139,7 +139,7 @@ const logout = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #2b2f3a;
+  background-color: var(--surface-darker);
   color: #fff;
   font-size: 18px;
   font-weight: 600;
@@ -160,7 +160,7 @@ const logout = () => {
 
 .back-to-front {
     margin-top: auto; /* 关键：推到最底部 */
-    border-top: 1px solid #485461;
+    border-top: 1px solid var(--surface-dark-hover);
 }
 
 /* 顶部 Header 样式 */

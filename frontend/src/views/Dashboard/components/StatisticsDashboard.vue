@@ -245,6 +245,9 @@ const initTokenChart = () => {
   }
   const myChart = tokenChart;
   var option = {
+    color: ['#0E7C72'],
+    tooltip: { trigger: 'axis' },
+    grid: { left: 60, right: 30, top: 30, bottom: 40 },
     xAxis: {
       type: 'category',
       data: stats.value.tokenChartData.dateList
@@ -256,7 +259,8 @@ const initTokenChart = () => {
       {
         data: stats.value.tokenChartData.usageList,
         type: 'line',
-        smooth: true
+        smooth: true,
+        areaStyle: { opacity: 0.08 }
       }
     ]
   };
@@ -285,6 +289,8 @@ const initLatencyChart = () => {
   }));
 
   latencyChart.setOption({
+    // TTFT 一对青瓷色，总耗时一对琥珀色，均值深/P95 浅
+    color: ['#0E7C72', '#66B8B0', '#D97706', '#E8B064'],
     tooltip: { trigger: 'axis', valueFormatter: value => (value == null ? '无样本' : `${value} ms`) },
     legend: { data: series.map(item => item.name) },
     grid: { left: 60, right: 30, top: 50, bottom: 40 },
@@ -336,11 +342,11 @@ const initLatencyChart = () => {
   font-weight: bold;
 }
 
-/* 为不同卡片设置主题色 */
-.icon-chat { color: #409EFF; }
-.icon-ticket { color: #E6A23C; }
-.icon-token { color: #67C23A; }
-.icon-user { color: #909399; }
+/* 为不同卡片设置主题色（与全站青瓷主色同族的分类色板） */
+.icon-chat { color: #0E7C72; }
+.icon-ticket { color: #D97706; }
+.icon-token { color: #5B7DB1; }
+.icon-user { color: #9D5B8B; }
 
 /* 图表区域 */
 .chart-section h3 {

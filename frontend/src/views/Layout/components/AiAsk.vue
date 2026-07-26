@@ -2,7 +2,7 @@
   <el-container class="app-container">
     <el-aside width="260px" class="chat-sidebar-wrapper">
       <ChatSidebar :conversationList="historySessions" :activeSessionId="currentSessionId" @new-chat="startNewSession"
-        @select-session="loadSession" @delete-session="deleteSession" />
+        @select-session="loadSession" @delete-session="deleteSession" @rename-session="renameSession" />
     </el-aside>
 
     <el-container class="main-content-wrapper">
@@ -112,7 +112,7 @@ import ChatSidebar from '@/views/Layout/components/ChatSidebar.vue'
 import { useUserStore } from '@/stores/userStore';
 import { useModelStore } from '@/stores/modelStore'
 import { startNewSessionAPI } from '@/apis/session';
-import { getHistorySessionsAPI, getSessionMessagesAPI, deleteSessionAPI, updateSessionTimeAPI } from '@/apis/session';
+import { getHistorySessionsAPI, getSessionMessagesAPI, deleteSessionAPI, updateSessionTimeAPI, updateSessionTitleAPI } from '@/apis/session';
 import { sendFeedbackAPI } from '@/apis/messageFeedback';
 import { createNewTicketAPI } from '@/apis/ticket';
 
@@ -177,6 +177,30 @@ const loadSession = async (id) => {
     const res = await getSessionMessagesAPI(uesrId.value, id)
     messages.value = res.data
     scrollToBottom(true)
+};
+
+const renameSession = async (id) => {
+  const session = historySessions.value.find(s => String(s.id) === String(id))
+  let value
+  try {
+    ({ value } = await ElMessageBox.prompt('请输入新的会话标题', '重命名会话', {
+      confirmButtonText: '保存',
+      cancelButtonText: '取消',
+      inputValue: session?.title || '',
+      inputValidator: (v) => {
+        const title = (v || '').trim()
+        if (!title) return '标题不能为空'
+        if (title.length > 50) return '标题不能超过 50 个字符'
+        return true
+      }
+    }))
+  } catch {
+    return // 用户取消
+  }
+  const title = value.trim()
+  await updateSessionTitleAPI(uesrId.value, id, title)
+  if (session) session.title = title
+  ElMessage.success('标题已更新')
 };
 
 const deleteSession = async (id) => {
@@ -312,11 +336,12 @@ const sendMessage = async () => {
     abortController = null;
   }
 
-  // 新会话首条消息后，用问题内容更新侧边栏标题
-  // （仅本地乐观显示；后端暂无更新标题接口，刷新后仍显示"新会话"）
+  // 新会话首条消息后，用问题内容更新会话标题：先本地即时显示，再持久化到后端
   if (firstFlag) {
+    const title = text.length > 20 ? text.slice(0, 20) + '…' : text;
     const session = historySessions.value.find(s => String(s.id) === String(currentSessionId.value));
-    if (session) session.title = text.length > 20 ? text.slice(0, 20) + '…' : text;
+    if (session) session.title = title;
+    updateSessionTitleAPI(uesrId.value, currentSessionId.value, title).catch(() => {});
   }
 };
 
@@ -385,8 +410,7 @@ const handleCreateTicket = async () => {
   /* 高度由父级 Layout（100dvh flex）分配，不再用 vh 硬拼 */
   flex: 1;
   min-height: 0;
-  background-color: #f4f6f8;
-  /* 现代感的浅灰背景 */
+  background-color: var(--canvas);
   display: flex;
   flex-direction: row;
 }
@@ -440,8 +464,8 @@ const handleCreateTicket = async () => {
 }
 
 .chip:hover {
-  background-color: #ecf5ff;
-  color: #409eff;
+  background-color: var(--el-color-primary-light-9);
+  color: var(--brand-primary);
   transform: translateY(-2px);
 }
 
@@ -463,11 +487,11 @@ const handleCreateTicket = async () => {
 }
 
 .avatar-user {
-  background-color: #409EFF;
+  background-color: var(--brand-primary);
 }
 
 .avatar-ai {
-  background-color: #00bfa5;
+  background-color: var(--surface-dark);
 }
 
 .message-content {
@@ -491,7 +515,7 @@ const handleCreateTicket = async () => {
 
 /* 用户气泡颜色 */
 .message-user .bubble {
-  background-color: #409EFF;
+  background-color: var(--brand-primary);
   color: #fff;
   border-top-right-radius: 2px;
 }
@@ -589,9 +613,9 @@ const handleCreateTicket = async () => {
 }
 
 .input-wrapper:focus-within {
-  border-color: #409EFF;
+  border-color: var(--brand-primary);
   background: #fff;
-  box-shadow: 0 0 10px rgba(64, 158, 255, 0.1);
+  box-shadow: 0 0 10px rgba(14, 124, 114, 0.12);
 }
 
 .input-toolbar {

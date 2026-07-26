@@ -10,3 +10,14 @@ export const login = ({username, password}) => {
     }
   })
 }
+
+export const register = ({username, password}) => {
+  return request({
+    url: '/user/register',
+    method: 'POST',
+    data: {
+      username,
+      password
+    }
+  })
+}

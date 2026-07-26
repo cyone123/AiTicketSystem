@@ -2,7 +2,7 @@
   <el-container class="front-layout">
     <el-header class="header">
       <div class="logo">
-        <el-icon :size="28" color="#409EFF">
+        <el-icon :size="28" color="#0E7C72">
           <ElementPlus />
         </el-icon>
         <span class="logo-text">Enterprise Agent</span>
@@ -76,8 +76,10 @@ const logout = () => {
 
 .logo-text {
   font-size: 18px;
-  font-weight: 600;
-  color: #303133;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--ink);
+  margin-left: 8px;
 }
 
 .nav-menu {

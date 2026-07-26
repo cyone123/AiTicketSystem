@@ -55,6 +55,15 @@ public class SessionController {
         return Result.success();
     }
 
+    @Operation(summary = "更新会话标题")
+    @PostMapping("/updateTitle")
+    public Result updateTitle(@RequestParam Long userId, @RequestParam String sessionId, @RequestParam String title){
+        sessionService.update(new UpdateWrapper<Session>()
+                .eq("user_id", userId).eq("id", sessionId)
+                .set("title", title).setSql("update_time = NOW()"));
+        return Result.success();
+    }
+
     @Operation(summary = "删除特定对话")
     @GetMapping("/delete")
     public Result deleteSession(@RequestParam Long userId, @RequestParam String sessionId){

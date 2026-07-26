@@ -29,7 +29,8 @@
         
         <div class="session-actions">
             <span class="session-time">{{ formatTime(session.updateTime) }}</span>
-            <el-icon class="icon-delete" @click.stop="handleDelete(session.id)"><Delete /></el-icon>
+            <el-icon class="icon-edit" title="重命名" @click.stop="$emit('rename-session', session.id)"><EditPen /></el-icon>
+            <el-icon class="icon-delete" title="删除" @click.stop="handleDelete(session.id)"><Delete /></el-icon>
         </div>
       </div>
 
@@ -49,10 +50,11 @@
 </template>
 
 <script setup>
-import { 
-  Plus, 
-  ChatDotSquare, 
-  Delete, 
+import {
+  Plus,
+  ChatDotSquare,
+  Delete,
+  EditPen,
   Setting,
   ChatLineSquare
 } from '@element-plus/icons-vue';
@@ -72,7 +74,7 @@ defineProps({
   }
 });
 
-const emit = defineEmits(['new-chat', 'select-session', 'delete-session']);
+const emit = defineEmits(['new-chat', 'select-session', 'delete-session', 'rename-session']);
 
 // ----------------------------------------------------
 // 方法
@@ -97,8 +99,8 @@ const handleDelete = (id) => {
   height: 100%;
   width: 100%;
   box-sizing: border-box;
-  background-color: #2f3e4e; /* 深色背景，与主界面的浅色背景形成对比 */
-  color: #e0e6ed;
+  background-color: var(--surface-dark); /* 全站统一的深松绿 */
+  color: var(--text-on-dark);
   display: flex;
   flex-direction: column;
   box-shadow: 2px 0 6px rgba(0, 0, 0, 0.1);
@@ -114,15 +116,15 @@ const handleDelete = (id) => {
 .new-chat-btn {
   width: 100%;
   border-radius: 8px;
-  background-color: #3b4c5e;
-  border-color: #4c5d73;
+  background-color: var(--surface-dark-hover);
+  border-color: var(--surface-dark-border);
   color: #fff;
   transition: all 0.2s;
 }
 
 .new-chat-btn:hover {
-    background-color: #4c5d73;
-    border-color: #6a7b8f;
+    background-color: var(--surface-dark-border);
+    border-color: var(--text-on-dark-muted);
 }
 
 
@@ -146,11 +148,11 @@ const handleDelete = (id) => {
 }
 
 .session-item:hover {
-  background-color: #3b4c5e;
+  background-color: var(--surface-dark-hover);
 }
 
 .session-active {
-  background-color: #409EFF !important; /* 激活项使用主色调 */
+  background-color: var(--brand-primary) !important; /* 激活项使用主色调 */
   color: #fff;
   font-weight: 600;
 }
@@ -170,7 +172,7 @@ const handleDelete = (id) => {
 
 .icon-chat {
   margin-right: 10px;
-  color: #909399; /* 默认图标颜色 */
+  color: var(--text-on-dark-muted);
 }
 
 .session-title {
@@ -190,15 +192,28 @@ const handleDelete = (id) => {
 
 .session-time {
     font-size: 12px;
-    color: #909399;
+    color: var(--text-on-dark-muted);
+}
+
+.icon-edit,
+.icon-delete {
+    opacity: 0; /* 默认隐藏 */
+    transition: opacity 0.2s, color 0.2s;
+}
+
+.icon-edit {
+    color: var(--text-on-dark-muted);
+}
+
+.icon-edit:hover {
+    color: var(--brand-bright);
 }
 
 .icon-delete {
     color: #f56c6c;
-    opacity: 0; /* 默认隐藏 */
-    transition: opacity 0.2s;
 }
 
+.session-item:hover .icon-edit,
 .session-item:hover .icon-delete {
     opacity: 1; /* 悬停时显示 */
 }
@@ -206,17 +221,17 @@ const handleDelete = (id) => {
 .empty-list {
     text-align: center;
     margin-top: 50px;
-    color: #909399;
+    color: var(--text-on-dark-muted);
     font-size: 14px;
 }
 
 /* 3. 底部 Footer */
 .sidebar-footer {
-    border-top: 1px solid #3b4c5e;
+    border-top: 1px solid var(--surface-dark-hover);
     padding-top: 10px;
     margin-top: 10px;
     text-align: center;
-    color: #909399;
+    color: var(--text-on-dark-muted);
     font-size: 13px;
     display: flex;
     align-items: center;

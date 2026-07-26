@@ -40,6 +40,18 @@ export const deleteSessionAPI = (userId, sessionId) => {
   })
 }
 
+export const updateSessionTitleAPI = (userId, sessionId, title) => {
+  return request({
+    url: 'session/updateTitle',
+    method: 'POST',
+    params: {
+      userId,
+      sessionId,
+      title
+    }
+  })
+}
+
 export const updateSessionTimeAPI = (userId, sessionId) => {
   return request({
     url: 'session/updateTime',
