@@ -41,7 +41,7 @@
         </el-table-column>
       </el-table>
 
-      <el-dialog v-model="ticketDialogVisible" title="工单详情" width="680px">
+      <el-dialog v-model="ticketDialogVisible" title="工单详情" width="min(92vw, 680px)">
         <div class="ticket-detail-container">
           <el-descriptions :column="1" border style="margin-bottom: 14px;">
             <el-descriptions-item label="工单编号">{{ ticketDetail.id }}</el-descriptions-item>

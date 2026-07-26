@@ -140,7 +140,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="caseDialogVisible" title="评估样例" width="760px">
+    <el-dialog v-model="caseDialogVisible" title="评估样例" width="min(92vw, 760px)">
       <el-form :model="caseForm" label-width="110px">
         <el-form-item label="问题"><el-input v-model="caseForm.question" type="textarea" :rows="3" /></el-form-item>
         <el-form-item label="期望答案"><el-input v-model="caseForm.expectedAnswer" type="textarea" :rows="3" /></el-form-item>
@@ -217,7 +217,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="resultsVisible" title="评估结果" width="1180px">
+    <el-dialog v-model="resultsVisible" title="评估结果" width="min(96vw, 1180px)">
       <el-table :data="results" stripe>
         <el-table-column type="expand">
           <template #default="{ row }">
@@ -259,7 +259,7 @@
       </el-table>
     </el-dialog>
 
-    <el-dialog v-model="traceDialogVisible" title="Trace详情" width="900px">
+    <el-dialog v-model="traceDialogVisible" title="Trace详情" width="min(92vw, 900px)">
       <el-descriptions v-if="currentTrace" :column="1" border>
         <el-descriptions-item label="问题">{{ currentTrace.question }}</el-descriptions-item>
         <el-descriptions-item label="回答预览">{{ currentTrace.answerPreview }}</el-descriptions-item>

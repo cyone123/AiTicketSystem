@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="visible"
     :title="sessionTitle"
-    width="800px"
+    width="min(92vw, 800px)"
     destroy-on-close
     @update:model-value="$emit('update:visible', $event)"
     class="conversation-detail-dialog"
@@ -29,7 +29,7 @@
           
           <div class="message-content-wrapper">
             <div class="bubble">
-              <p v-html="formatMessage(msg.content)"></p>
+              <div class="md-content" v-html="formatMessage(msg.content)"></div>
               
               <div v-if="msg.role === 'assistant'" class="feedback-status">
                 <el-tag :type="getFeedbackTagType(msg.feedback)" size="small">
@@ -46,19 +46,21 @@
     <template #footer>
       <span class="dialog-footer">
         <el-button @click="$emit('update:visible', false)">关闭</el-button>
-        <el-button type="danger">强制删除会话</el-button>
+        <el-button type="danger" @click="$emit('force-delete')">强制删除会话</el-button>
       </span>
     </template>
   </el-dialog>
 </template>
 
 <script setup>
-import { 
-  User, 
-  Service, 
-  Loading, 
-  Check 
+import {
+  User,
+  Service,
+  Loading,
+  Check
 } from '@element-plus/icons-vue';
+import MarkdownIt from 'markdown-it';
+import DOMPurify from 'dompurify';
 
 // ---------------- Props ----------------
 defineProps({
@@ -73,13 +75,12 @@ defineProps({
 });
 
 // ---------------- Emits ----------------
-defineEmits(['update:visible']);
+defineEmits(['update:visible', 'force-delete']);
 
 // ---------------- 辅助方法 ----------------
-const formatMessage = (content) => {
-  // 简单的换行和Markdown粗体处理
-  return content ? content.replace(/\n/g, '<br/>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') : '';
-};
+// markdown 渲染 + DOMPurify 净化，消除 v-html 的 XSS 面
+const md = new MarkdownIt({ breaks: true, linkify: true });
+const formatMessage = (content) => DOMPurify.sanitize(md.render(content || ''));
 
 const formatFeedback = (status) => {
   switch (status) {
@@ -143,6 +144,28 @@ const getFeedbackTagType = (status) => {
 /* 用户消息内容居右 */
 .message-user .message-content-wrapper {
   align-items: flex-end;
+}
+
+/* markdown 渲染内容（v-html 生成，需 :deep 穿透 scoped） */
+.md-content :deep(p) {
+  margin: 0 0 8px;
+}
+
+.md-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.md-content :deep(pre) {
+  background: #f6f8fa;
+  padding: 10px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.md-content :deep(code) {
+  font-family: Consolas, Monaco, 'Courier New', monospace;
+  font-size: 13px;
 }
 
 /* 消息气泡 */

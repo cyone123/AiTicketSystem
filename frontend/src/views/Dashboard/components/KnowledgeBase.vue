@@ -15,6 +15,7 @@
             </el-button>
             <el-upload
               action="/api/document/upload"
+              :before-upload="beforeUpload"
               :on-success="handleUploadSuccess"
               :on-error="handleUploadError"
               :show-file-list="false"
@@ -102,6 +103,20 @@
           @current-change="handlePageChange"
         />
       </div>
+
+      <el-dialog v-model="detailVisible" :title="`文档切片预览：${detailTitle}`" width="min(92vw, 860px)">
+        <el-table :data="detailChunks" v-loading="detailLoading" stripe max-height="60vh">
+          <el-table-column prop="chunkId" label="Chunk ID" width="200" show-overflow-tooltip />
+          <el-table-column prop="textPreview" label="内容预览" min-width="400">
+            <template #default="{ row }">
+              <div class="chunk-preview">{{ row.textPreview }}</div>
+            </template>
+          </el-table-column>
+          <template #empty>
+            <el-empty description="暂无切片：文档尚未完成索引或索引失败" :image-size="70" />
+          </template>
+        </el-table>
+      </el-dialog>
     </el-card>
   </div>
 </template>
@@ -118,6 +133,7 @@ import {
   getIngestJob,
   deleteDocument
 } from '@/apis/document';
+import { listEvalDocumentChunksAPI } from '@/apis/ragEvaluation';
 
 // 模拟数据结构，对应数据库的 kb_document 表
 const documentList = ref([]);
@@ -204,6 +220,16 @@ const handleUploadError = (err) => {
   ElMessage.error(`文件上传失败: ${err.message}`);
 };
 
+const MAX_UPLOAD_MB = 50;
+
+const beforeUpload = (file) => {
+  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+    ElMessage.error(`文件大小不能超过 ${MAX_UPLOAD_MB}MB`);
+    return false;
+  }
+  return true;
+};
+
 const handleDelete = async (row) => {
   // 实际项目中：调用后端 API 删除文档
   await deleteDocument(row.id)
@@ -271,9 +297,22 @@ const handleBatchIngest = async () => {
   }
 }
 
-const handleViewDetail = (row) => {
-    ElMessage.info(`查看文档详情: ${row.title}`);
-    // 实际项目中：可以弹窗展示文档切片内容，或跳转到详情页
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detailTitle = ref('')
+const detailChunks = ref([])
+
+const handleViewDetail = async (row) => {
+  detailTitle.value = row.title
+  detailChunks.value = []
+  detailVisible.value = true
+  detailLoading.value = true
+  try {
+    const res = await listEvalDocumentChunksAPI(row.id)
+    detailChunks.value = res.data || []
+  } finally {
+    detailLoading.value = false
+  }
 }
 
 const handlePageChange = (page) => {
@@ -452,5 +491,12 @@ const formatPhase = (phase) => {
 
 .status-error {
   color: #c45656;
+}
+
+.chunk-preview {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.5;
 }
 </style>

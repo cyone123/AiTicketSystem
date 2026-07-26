@@ -93,9 +93,10 @@ const handleDelete = (id) => {
 
 <style scoped>
 .chat-sidebar-container {
-  /* 确保侧边栏占满左侧全高 */
-  height: 91vh; 
-  width: 256px; /* 固定宽度，例如 260px */
+  /* 宽高都跟随父容器（AiAsk 的 el-aside），不再用固定像素硬拼 */
+  height: 100%;
+  width: 100%;
+  box-sizing: border-box;
   background-color: #2f3e4e; /* 深色背景，与主界面的浅色背景形成对比 */
   color: #e0e6ed;
   display: flex;

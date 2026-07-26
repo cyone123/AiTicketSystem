@@ -1,5 +1,5 @@
 <template>
-  <el-container>
+  <el-container class="front-layout">
     <el-header class="header">
       <div class="logo">
         <el-icon :size="28" color="#409EFF">
@@ -50,14 +50,15 @@ const logout = () => {
 
 <style scoped>
 /* --- 全局布局 --- */
-body {
-  margin: 0;
-  padding: 0;
+/* 高度用一处 100dvh + flex 分配，子页面 flex:1 自适应，不再用 6vh/94vh 拼凑 */
+.front-layout {
+  height: 100dvh;
 }
 
 /* --- 顶部导航 --- */
 .header {
-  height: 6vh;
+  height: 60px;
+  flex-shrink: 0;
   background: #fff;
   box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
   display: flex;

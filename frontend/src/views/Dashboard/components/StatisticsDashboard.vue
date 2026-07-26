@@ -153,12 +153,29 @@ const getStatistics = async () => {
   stats.value = res.data
 }
 
+// 窗口缩放时同步图表尺寸
+const handleResize = () => {
+  tokenChart?.resize()
+  latencyChart?.resize()
+}
+
+// 标签页隐藏时暂停轮询，可见时立即恢复，避免后台空转
+const handleVisibilityChange = () => {
+  clearTimeout(timer)
+  if (!document.hidden) {
+    poll()
+  }
+}
+
 onMounted(() => {
   poll()
-
+  window.addEventListener('resize', handleResize)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 onUnmounted(() => {
   clearTimeout(timer)
+  window.removeEventListener('resize', handleResize)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   tokenChart?.dispose()
   latencyChart?.dispose()
   tokenChart = null

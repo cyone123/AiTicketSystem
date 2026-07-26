@@ -12,6 +12,7 @@ import StatisticsDashboard from '@/views/Dashboard/components/StatisticsDashboar
 import ModelManagement from '@/views/Dashboard/components/ModelManagement.vue'
 import PromptManagement from '@/views/Dashboard/components/PromptManagement.vue'
 import RagEvaluation from '@/views/Dashboard/components/RagEvaluation.vue'
+import NotFoundPage from '@/views/NotFoundPage.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -74,6 +75,11 @@ const router = createRouter({
         meta: { title: 'RAG评估' }
       }
     ]
+  },
+  {
+    // 兜底 404，避免输错地址时白屏
+    path: '/:pathMatch(.*)*',
+    component: NotFoundPage
   }
   ],
 })

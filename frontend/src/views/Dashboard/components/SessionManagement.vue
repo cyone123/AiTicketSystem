@@ -20,12 +20,13 @@
         </el-table-column>
       </el-table>
 
-      <SessionDetailDialog 
-        :visible="dialogVisible" 
-        :loading="dialogLoading" 
+      <SessionDetailDialog
+        :visible="dialogVisible"
+        :loading="dialogLoading"
         :sessionTitle="currentSessionTitle"
-        :messages="dialogMessages" 
-        @update:visible="dialogVisible = $event" 
+        :messages="dialogMessages"
+        @update:visible="dialogVisible = $event"
+        @force-delete="handleForceDelete"
       />
 
       <div class="pagination-area">
@@ -38,9 +39,8 @@
 
 <script setup>
 import { ref, onMounted, defineAsyncComponent } from 'vue';
-import { getSessionsAPI } from '@/apis/session';
-import { ElMessage } from 'element-plus';
-import { getSessionMessagesAPI } from '@/apis/session'
+import { getSessionsAPI, getSessionMessagesAPI, deleteSessionAPI } from '@/apis/session';
+import { ElMessage, ElMessageBox } from 'element-plus';
 
 // 异步加载对话框组件（推荐，按需加载）
 const SessionDetailDialog = defineAsyncComponent(() => 
@@ -79,11 +79,14 @@ const handlePageChange = (page) => {
   fetchSessionList();
 };
 
+const currentRow = ref(null);
+
 const handleViewDetail = async (row) => {
     const sessionId = row.id
     const userId = row.userId
     const title = row.title
 
+    currentRow.value = row;
     dialogVisible.value = true;
     dialogLoading.value = true;
     currentSessionTitle.value = `会话详情: ${title}`;
@@ -99,6 +102,23 @@ const handleViewDetail = async (row) => {
     } finally {
         dialogLoading.value = false;
     }
+};
+
+const handleForceDelete = async () => {
+    if (!currentRow.value) return;
+    try {
+        await ElMessageBox.confirm(
+            '确认强制删除该会话及其全部消息吗？此操作不可恢复。',
+            '警告',
+            { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'warning' }
+        );
+    } catch {
+        return;
+    }
+    await deleteSessionAPI(currentRow.value.userId, currentRow.value.id);
+    ElMessage.success('会话已删除');
+    dialogVisible.value = false;
+    fetchSessionList();
 };
 
 </script>

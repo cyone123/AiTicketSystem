@@ -26,7 +26,7 @@
 
             <div class="message-content">
               <div class="bubble" :class="{ 'bubble-error': msg.error }">
-                <p v-html="formatMessage(msg.content)"></p>
+                <div class="md-content" v-html="formatMessage(msg.content)"></div>
                 <span v-if="msg.loading" class="cursor-blink">|</span>
                 <span v-if="!msg.loading && msg.role === 'assistant'" class="feedback-button">
                   <el-button size="small" circle title="有帮助" @click="handleFeedback('HELPFUL', msg)"
@@ -48,8 +48,8 @@
       </el-main>
 
       <el-footer class="footer-input">
-        <el-dialog v-model="ticketDialogVisible" title="创建工单" width="50vh">
-          <el-form v-model="ticketForm">
+        <el-dialog v-model="ticketDialogVisible" title="创建工单" width="min(92vw, 480px)">
+          <el-form :model="ticketForm">
             <el-form-item label="标题" label-position="top">
               <el-input v-model="ticketForm.title"></el-input>
             </el-form-item>
@@ -65,38 +65,37 @@
           </template>
         </el-dialog>
 
-        <el-select v-model="currentModelId" placeholder="Select" style="width: 240px">
-          <template v-for="item in modelList" :key="item.modelName">
-            <el-option :label="item.modelName" :value="item.modelId" v-if="item.status === 1"/>
-          </template>
-        </el-select>
-        
-
-        <el-button class="createTicketButton" type="primary" @click="ticketDialogVisible = true">创建工单</el-button>
-
         <div class="input-wrapper">
           <div class="input-toolbar">
+            <el-select v-model="currentModelId" placeholder="选择模型" size="small" style="width: 180px">
+              <template v-for="item in modelList" :key="item.modelId">
+                <el-option :label="item.modelName" :value="item.modelId" v-if="item.status === 1"/>
+              </template>
+            </el-select>
             <el-tooltip content="开启后将搜索互联网实时信息" placement="top">
               <div class="search-switch">
                 <el-switch v-model="isWebSearch" inline-prompt active-text="联网搜索" inactive-text="本地知识库"
                   style="--el-switch-on-color: #13ce66" />
               </div>
             </el-tooltip>
+            <div class="toolbar-spacer"></div>
+            <el-button size="small" plain type="primary" @click="ticketDialogVisible = true">创建工单</el-button>
           </div>
 
           <el-input v-model="inputMessage" type="textarea" :autosize="{ minRows: 2, maxRows: 6 }"
             placeholder="请输入您的问题，例如：帮我查一下最近的订单...（Shift+Enter 换行）" @keydown.enter.exact.prevent="sendMessage" resize="none"
             class="custom-textarea" />
 
-          <el-button v-if="isGenerating" type="danger" class="send-btn" @click="stopGenerating">
-            停止
-          </el-button>
-          <el-button v-else type="primary" class="send-btn" :disabled="!inputMessage.trim()"
-            @click="sendMessage">
-            <el-icon>
-              <Position />
-            </el-icon> 发送
-          </el-button>
+          <div class="input-actions">
+            <el-button v-if="isGenerating" type="danger" @click="stopGenerating">
+              停止
+            </el-button>
+            <el-button v-else type="primary" :disabled="!inputMessage.trim()" @click="sendMessage">
+              <el-icon>
+                <Position />
+              </el-icon> 发送
+            </el-button>
+          </div>
         </div>
       </el-footer>
     </el-container>
@@ -107,6 +106,8 @@
 import { ref, nextTick, onMounted, onUnmounted, reactive } from 'vue';
 import { UserFilled, Check, Close, Service, Position } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import MarkdownIt from 'markdown-it';
+import DOMPurify from 'dompurify';
 import ChatSidebar from '@/views/Layout/components/ChatSidebar.vue'
 import { useUserStore } from '@/stores/userStore';
 import { useModelStore } from '@/stores/modelStore'
@@ -341,10 +342,10 @@ const fillInput = (text) => {
   inputMessage.value = text;
 };
 
-const formatMessage = (content) => {
-  // 简单的换行处理，实际建议使用 markdown-it
-  return content.replace(/\n/g, '<br/>');
-};
+// markdown 渲染 + DOMPurify 净化：AI 输出的代码块/列表正常展示，
+// 同时消除 v-html 的 XSS 面（md 默认 html:false，用户输入的 HTML 会被转义）
+const md = new MarkdownIt({ breaks: true, linkify: true });
+const formatMessage = (content) => DOMPurify.sanitize(md.render(content || ''));
 
 // 直接操作消息对象本身，不再用「行下标*2+1」推算位置（有系统消息或结构变化时会错位）
 const handleFeedback = async (type, msg) => {
@@ -374,38 +375,20 @@ const handleCreateTicket = async () => {
 
 </script>
 
-<style>
-/* --- 全局布局 --- */
-/* 
-.main-content-wrapper {
-    
-} */
-
+<style scoped>
 .chat-sidebar-wrapper {
   padding: 0 !important;
   /* 确保 el-aside 没有默认 padding */
-  width: 293px;
 }
 
 .app-container {
-  height: 94vh;
+  /* 高度由父级 Layout（100dvh flex）分配，不再用 vh 硬拼 */
+  flex: 1;
+  min-height: 0;
   background-color: #f4f6f8;
   /* 现代感的浅灰背景 */
   display: flex;
   flex-direction: row;
-}
-
-
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.nav-menu {
-  border-bottom: none;
-  width: 400px;
-  justify-content: flex-end;
 }
 
 /* --- 聊天主体 --- */
@@ -551,17 +534,46 @@ const handleCreateTicket = async () => {
   margin-right: 8px;
 }
 
-/* --- 底部输入栏 --- */
-.createTicketButton {
-  position: relative;
-  top: 60px;
+/* markdown 渲染内容（v-html 生成，需 :deep 穿透 scoped） */
+.md-content :deep(p) {
+  margin: 0 0 8px;
 }
 
+.md-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.md-content :deep(pre) {
+  background: #f6f8fa;
+  padding: 10px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.md-content :deep(code) {
+  font-family: Consolas, Monaco, 'Courier New', monospace;
+  font-size: 13px;
+}
+
+.md-content :deep(ul),
+.md-content :deep(ol) {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+
+/* 用户气泡是蓝底白字，代码块底色单独适配 */
+.message-user .md-content :deep(pre) {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* --- 底部输入栏 --- */
 .footer-input {
   background: #fff;
   border-top: 1px solid #e4e7ed;
-  padding: 20px;
-  height: 200px;
+  padding: 12px 20px 16px;
+  height: auto;
+  flex-shrink: 0;
   display: flex;
   justify-content: center;
 }
@@ -574,7 +586,6 @@ const handleCreateTicket = async () => {
   padding: 10px 15px;
   border: 1px solid transparent;
   transition: border 0.3s;
-  position: relative;
 }
 
 .input-wrapper:focus-within {
@@ -584,9 +595,20 @@ const handleCreateTicket = async () => {
 }
 
 .input-toolbar {
-  margin-bottom: 5px;
+  margin-bottom: 6px;
   display: flex;
   align-items: center;
+  gap: 12px;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.input-actions {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
 }
 
 /* 穿透 Element Plus 的 Input 样式 */
@@ -598,12 +620,5 @@ const handleCreateTicket = async () => {
   border: none !important;
   resize: none;
 
-}
-
-.send-btn {
-  position: absolute;
-  bottom: 67px;
-  right: 28px;
-  border-radius: 8px;
 }
 </style>
