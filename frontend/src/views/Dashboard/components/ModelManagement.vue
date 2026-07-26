@@ -8,7 +8,8 @@
       </el-button>
     </div>
 
-    <el-row :gutter="20" class="model-list" v-if="loading === false">
+    <el-empty v-if="!loading && modelList.length === 0" description="暂无模型配置" />
+    <el-row :gutter="20" class="model-list" v-loading="loading">
       <el-col 
         v-for="model in modelList" 
         :key="model.id" 
@@ -82,7 +83,7 @@
 </template>
 
 <script setup>
-import { ref, defineAsyncComponent, computed, onMounted, nextTick } from 'vue';
+import { ref, defineAsyncComponent, onMounted } from 'vue';
 import { 
   Plus, 
   Edit, 
@@ -92,7 +93,7 @@ import {
   Cpu, 
 } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { getModelListAPI, getDefaultModelAPI, addNewModelAPI, updateModelAPI, enableOrNotModelAPI, deleteModelAPI } from '@/apis/model';
+import { addNewModelAPI, updateModelAPI, enableOrNotModelAPI, deleteModelAPI } from '@/apis/model';
 import { useModelStore } from '@/stores/modelStore';
 
 // ----------------------------------------------------
@@ -110,15 +111,7 @@ const ModelDetailDialog = defineAsyncComponent(() =>
 const dialogVisible = ref(false);
 const currentModelData = ref(null); // 当前正在编辑的模型数据
 
-// 模拟模型列表数据 (应从后端 API 获取)
-const modelList = ref([
-  { id: 'gpt-4-001', modelId: 'OpenAI GPT-4', type: 'openai', baseUrl: 'https://api.openai.com', modelName: 'gpt-4-turbo', apiKey: 'sk-xxxx123', status: 1 },
-  { id: 'ollama-002', modelId: '本地 Llama3', type: 'ollama', baseUrl: 'http://localhost:11434', modelName: 'llama3', apiKey: '', status: 0 },
-  { id: 'zhipu-003', modelId: '智谱 GLM', type: 'zhipu', baseUrl: 'https://open.bigmodel.cn', modelName: 'glm-4', apiKey: 'sk-xxxx456', status: 1 },
-]);
-
-//const defaultModel = ref({id: 'gpt-4-001', modelId: 'OpenAI GPT-4', type: 'openai', baseUrl: 'https://api.openai.com', modelName: 'gpt-4-turbo', apiKey: 'sk-xxxx123', status: 1})
-
+const modelList = ref([]);
 const loading = ref(true);
 const modelStore = useModelStore()
 // ----------------------------------------------------
@@ -131,9 +124,12 @@ onMounted(() => getModelList())
  * 获取模型信息API
  */
 const getModelList = async () => {
-  await modelStore.getModelList()
-  modelList.value = modelStore.modelList
-  loading.value = false;
+  try {
+    await modelStore.getModelList()
+    modelList.value = modelStore.modelList
+  } finally {
+    loading.value = false;
+  }
 }
 
 
@@ -195,7 +191,7 @@ const handleToggle = async (model) => {
   try {
     await enableOrNotModelAPI(model.modelId, model.status)
     ElMessage.success(`${model.modelId} 已成功${action}！`);
-  } catch (error) {
+  } catch {
     ElMessage.error(`${action}失败`)
     model.status = model.status === 1 ? 0 : 1;
   }
@@ -214,10 +210,14 @@ const handleDelete = (model) => {
       type: 'warning',
     }
   ).then(async () => {
-    // ⚠️ 调用后端 API: DELETE /api/models/{id}
-    await deleteModelAPI(model.modelId);
-    modelList.value = modelList.value.filter(m => m.id !== model.id);
-    ElMessage.success('删除成功！');
+    // API 失败不能落入外层 catch（那是"用户取消"的分支），否则会误提示"已取消"
+    try {
+      await deleteModelAPI(model.modelId);
+      modelList.value = modelList.value.filter(m => m.id !== model.id);
+      ElMessage.success('删除成功！');
+    } catch {
+      // 错误提示已由 axios 拦截器统一弹出
+    }
   }).catch(() => {
     ElMessage.info('已取消删除操作。');
   });

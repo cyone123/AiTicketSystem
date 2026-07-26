@@ -6,7 +6,7 @@
           <span>会话列表</span>
         </div>
       </template>
-      <el-table :data="sessionList" stripe style="width: 100%">
+      <el-table :data="sessionList" v-loading="listLoading" stripe style="width: 100%">
         <el-table-column prop="id" label="会话ID" width="200" />
         <el-table-column prop="userId" label="用户ID" width="200" />
         <el-table-column prop="title" label="会话标题" width="250"></el-table-column>        
@@ -30,7 +30,7 @@
 
       <div class="pagination-area">
         <el-pagination layout="total, prev, pager, next" :total="totalSessions" :page-size="pageSize"
-          @current-change="handlePageChange" />
+          :current-page="currentPage" @current-change="handlePageChange" />
       </div>
     </el-card>
   </div>
@@ -40,7 +40,6 @@
 import { ref, onMounted, defineAsyncComponent } from 'vue';
 import { getSessionsAPI } from '@/apis/session';
 import { ElMessage } from 'element-plus';
-import { Search } from '@element-plus/icons-vue';
 import { getSessionMessagesAPI } from '@/apis/session'
 
 // 异步加载对话框组件（推荐，按需加载）
@@ -58,15 +57,21 @@ const sessionList = ref([]);
 const totalSessions = ref(0);
 const pageSize = ref(10);
 const currentPage = ref(1);
+const listLoading = ref(false);
 
 onMounted(() => {
   fetchSessionList();
 });
 
 const fetchSessionList = async () => {
-  const res = await getSessionsAPI({ pageSize: pageSize.value, currentPage: currentPage.value})
-  totalSessions.value = res.data.totalCount
-  sessionList.value = res.data.results
+  listLoading.value = true
+  try {
+    const res = await getSessionsAPI({ pageSize: pageSize.value, currentPage: currentPage.value})
+    totalSessions.value = res.data.totalCount
+    sessionList.value = res.data.results
+  } finally {
+    listLoading.value = false
+  }
 };
 
 const handlePageChange = (page) => {

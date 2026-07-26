@@ -12,7 +12,7 @@
         :rules="loginRules" 
         class="login-form" 
         label-position="top"
-        @keyup.enter.native="handleLogin"
+        @keyup.enter="handleLogin"
       >
         <el-form-item prop="username">
           <el-input 
@@ -62,12 +62,15 @@
 
 <script setup>
 import { ref, reactive } from 'vue';
-import { useRouter } from 'vue-router';
+
+defineOptions({ name: 'LoginPage' });
+import { useRouter, useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { User, Lock, ElementPlus } from '@element-plus/icons-vue'; // 导入图标
 import { useUserStore } from '@/stores/userStore';
 
 const router = useRouter();
+const route = useRoute();
 const userStore = useUserStore()
 
 const loginFormRef = ref(null);
@@ -87,14 +90,26 @@ const loginRules = reactive({
 // 处理登录逻辑
 const handleLogin = () => {
   loginFormRef.value.validate(async (valid) => {
-    if (valid) {
-      loading.value = true;
-      userStore.getUserInfo({ username: loginForm.username, password: loginForm.password })
-      ElMessage.success('登录成功')
-      router.push('/')
-    } else {
+    if (!valid) {
       ElMessage.warning('请填写完整的登录信息！');
       return false;
+    }
+    loading.value = true;
+    try {
+      await userStore.getUserInfo({ username: loginForm.username, password: loginForm.password })
+      ElMessage.success('登录成功')
+      // 守卫跳登录时带了 redirect；非 admin 不回跳后台页，避免被守卫再次弹回
+      const redirect = route.query.redirect
+      const canRedirect = redirect
+        && (userStore.userInfo?.role === 'admin' || !String(redirect).startsWith('/admin'))
+      router.push(canRedirect ? String(redirect) : '/')
+    } catch (e) {
+      // HTTP 层错误已由 axios 拦截器统一提示，这里只提示业务失败（HTTP 200 + code=0）
+      if (!e?.isAxiosError) {
+        ElMessage.error(e?.message || '登录失败')
+      }
+    } finally {
+      loading.value = false;
     }
   });
 };

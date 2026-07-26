@@ -9,7 +9,7 @@
         </div>
         
         <el-menu
-          :default-active="`/admin/knowledge`"
+          :default-active="currentRoutePath"
           class="menu-vertical"
           background-color="#304156"
           text-color="#bfcbd9"

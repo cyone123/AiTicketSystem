@@ -101,11 +101,7 @@ const PromptEditDialog = defineAsyncComponent(() =>
 const dialogVisible = ref(false);
 const currentPrompt = ref(null);
 
-const promptList = ref([
-  { id: 1, title: 'JSON数据提取器', tags: ['数据处理', '结构化'], content: '你是一位专业的数据分析师。请从提供的文本中提取以下字段，并严格以 JSON 格式输出结果：{name: "", age: 0, location: ""}', },
-  { id: 2, title: '角色扮演：客服', tags: ['客服', '对话'], content: '从现在开始，你将扮演一位具有高情商的公司客服代表，你的回复应该友好、简洁且专业。始终遵循公司的退换货政策。', },
-  { id: 3, title: '代码审查助手', tags: ['代码', '开发'], content: '请对以下 Go 语言代码进行安全性、性能和可读性审查，并提出改进建议。', },
-]);
+const promptList = ref([]);
 
 // ----------------------------------------------------
 // 方法
@@ -124,7 +120,7 @@ const handleToggle = async (prompt) => {
     await enableOrNotPromtAPI(prompt.id, prompt.status)
     if (prompt.status === 1) promptList.value.forEach(item => { if (item.id != prompt.id) item.status = 0})  
     ElMessage.success(`${action}成功`)
-  } catch (error) {
+  } catch {
     prompt.status = prompt.status === 1 ? 0 : 1
     ElMessage.error(`${action}失败`)
   }
@@ -158,12 +154,12 @@ const openEditDialog = (prompt) => {
         // 编辑：深拷贝现有数据
         currentPrompt.value = JSON.parse(JSON.stringify(prompt));
     } else {
-        // 新增：提供默认结构
+        // 新增：内容留空，占位提示由输入框 placeholder 承担，避免示例文字被当真实内容保存
         currentPrompt.value = {
             id: null, // 新增时 ID 为空
-            title: '新建提示词', 
-            tags: [], 
-            content: '请输入你的完整提示词内容...', 
+            title: '',
+            tags: [],
+            content: '',
         };
     }
     dialogVisible.value = true;
@@ -182,10 +178,14 @@ const handleDelete = (prompt) => {
       type: 'warning',
     }
   ).then(async () => {
-    // ⚠️ 调用后端 API: DELETE /api/prompts/{id}
-    await deletePromptAPI(prompt.id)
-    promptList.value = promptList.value.filter(p => p.id !== prompt.id);
-    ElMessage.success('提示词删除成功！');
+    // API 失败不能落入外层 catch（那是"用户取消"的分支），否则会误提示"已取消"
+    try {
+      await deletePromptAPI(prompt.id)
+      promptList.value = promptList.value.filter(p => p.id !== prompt.id);
+      ElMessage.success('提示词删除成功！');
+    } catch {
+      // 错误提示已由 axios 拦截器统一弹出
+    }
   }).catch(() => {
     ElMessage.info('已取消操作。');
   });
@@ -199,10 +199,10 @@ const handleSavePrompt = async (config) => {
   await addOrUpdatePromptAPI(config.id, config.title, config.content)
   // 模拟更新 promptList
   if (config.id) {
-    // 更新现有
+    // 更新现有；合并而不是整体替换，避免丢掉 config 里没有的字段（如 status，丢了会导致启用开关消失）
     const index = promptList.value.findIndex(p => p.id === config.id);
     if (index !== -1) {
-        promptList.value[index] = config;
+        promptList.value[index] = { ...promptList.value[index], ...config };
     }
     ElMessage.success(`提示词 [${config.title}] 更新成功！`);
   } else {

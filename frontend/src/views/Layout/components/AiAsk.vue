@@ -25,18 +25,18 @@
               :class="msg.role === 'user' ? 'avatar-user' : 'avatar-ai'" shape="square" />
 
             <div class="message-content">
-              <div class="bubble">
+              <div class="bubble" :class="{ 'bubble-error': msg.error }">
                 <p v-html="formatMessage(msg.content)"></p>
                 <span v-if="msg.loading" class="cursor-blink">|</span>
-                <span v-if="!msg.loading && msg.role === 'assistant' " class="feedback-button">
-                  <el-button size="small" @click="hanldeFeedback('HELPFUL', msg.aiMessageIndex)" circle
-                    :color="getFeedbackButtonColor(index, 'HELPFUL')"><el-icon>
+                <span v-if="!msg.loading && msg.role === 'assistant'" class="feedback-button">
+                  <el-button size="small" circle title="有帮助" @click="handleFeedback('HELPFUL', msg)"
+                    :color="getFeedbackButtonColor(msg, 'HELPFUL')"><el-icon>
                       <Check />
                     </el-icon></el-button>
                 </span>
-                <span v-if="!msg.loading && msg.role === 'assistant' " class="feedback-button">
-                  <el-button size="small" @click="hanldeFeedback('NOT_HELPFUL', msg.aiMessageIndex)" circle
-                    :color="getFeedbackButtonColor(index, 'NOT_HELPFUL')"><el-icon>
+                <span v-if="!msg.loading && msg.role === 'assistant'" class="feedback-button">
+                  <el-button size="small" circle title="没帮助" @click="handleFeedback('NOT_HELPFUL', msg)"
+                    :color="getFeedbackButtonColor(msg, 'NOT_HELPFUL')"><el-icon>
                       <Close />
                     </el-icon></el-button>
                 </span>
@@ -85,10 +85,13 @@
           </div>
 
           <el-input v-model="inputMessage" type="textarea" :autosize="{ minRows: 2, maxRows: 6 }"
-            placeholder="请输入您的问题，例如：帮我查一下最近的订单..." @keydown.enter.prevent="sendMessage" resize="none"
+            placeholder="请输入您的问题，例如：帮我查一下最近的订单...（Shift+Enter 换行）" @keydown.enter.exact.prevent="sendMessage" resize="none"
             class="custom-textarea" />
 
-          <el-button type="primary" class="send-btn" :disabled="!inputMessage.trim() || isGenerating"
+          <el-button v-if="isGenerating" type="danger" class="send-btn" @click="stopGenerating">
+            停止
+          </el-button>
+          <el-button v-else type="primary" class="send-btn" :disabled="!inputMessage.trim()"
             @click="sendMessage">
             <el-icon>
               <Position />
@@ -101,9 +104,9 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted, reactive, computed } from 'vue';
+import { ref, nextTick, onMounted, onUnmounted, reactive } from 'vue';
 import { UserFilled, Check, Close, Service, Position } from '@element-plus/icons-vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import ChatSidebar from '@/views/Layout/components/ChatSidebar.vue'
 import { useUserStore } from '@/stores/userStore';
 import { useModelStore } from '@/stores/modelStore'
@@ -139,11 +142,7 @@ const suggestions = [
   "年假还有多少天？"
 ];
 
-const historySessions = ref([
-    { id: 1, title: '帮我查一下最近的订单', updateTime: '2025-11-29 10:30' },
-    { id: 2, title: '如何提交 IT 故障工单', updateTime: '2025-11-28 15:45' },
-    // ... 更多历史记录
-]);
+const historySessions = ref([]);
 const currentSessionId = ref('0');
 
 // --- 侧边栏事件处理 ---
@@ -154,30 +153,32 @@ const getHistorySessions = async () => {
 }
 
 const startNewSession = async () => {
-    // 1. 调用后端 API 创建新会话
-    // 2. 成功后，更新 currentSessionId 和 historySessions
+    // 切走前先中止在途的流式回复
+    stopGenerating()
     messages.value = []
     sessionId.value = Date.now().toString();
-    console.log("开始新的对话");
-    currentSessionId.value = sessionId.value; 
-    let res = await startNewSessionAPI({id: sessionId.value, userId: uesrId.value})
-    res = await getHistorySessions()
-    //新建后激活会话
+    currentSessionId.value = sessionId.value;
+    try {
+      await startNewSessionAPI({id: sessionId.value, userId: uesrId.value})
+      await getHistorySessions()
+      return true
+    } catch {
+      // 创建失败则回到"未选中会话"状态，错误提示已由拦截器弹出
+      currentSessionId.value = '0'
+      return false
+    }
 };
 
 const loadSession = async (id) => {
-    // 1. 调用后端 API 加载该会话的历史消息
-    // 2. 更新主界面的 messages 列表
+    // 切走前先中止在途的流式回复，避免旧流继续占用生成状态
+    stopGenerating()
     currentSessionId.value = id;
-    console.log(`加载会话 ID: ${id}`);
     const res = await getSessionMessagesAPI(uesrId.value, id)
     messages.value = res.data
-    scrollToBottom()
+    scrollToBottom(true)
 };
 
 const deleteSession = async (id) => {
-  // 1. 调用后端 API 删除该会话
-  // 2. 成功后，从 historySessions 列表中移除
   ElMessageBox.confirm(
     '确认删除会话吗',
     '警告',
@@ -187,17 +188,19 @@ const deleteSession = async (id) => {
       type: 'primary',
     }
   ).then(async () => {
-    console.log(`删除会话 ID: ${id}，并刷新列表`);
     await deleteSessionAPI(uesrId.value, id)
     getHistorySessions()
     if (id === currentSessionId.value){
+      // 删除的是当前会话：中止在途流，并回到"未选中"状态，避免后续消息写进已删除的会话
+      stopGenerating()
       messages.value = []
+      currentSessionId.value = '0'
     }
     ElMessage({
       type: 'success',
       message: '删除成功',
     })
-  })
+  }).catch(() => {})
 };
 
 
@@ -210,20 +213,34 @@ onMounted(() => {
     await modelStore.getModelList()
     modelList.value = modelStore.modelList
   },200);
-})  
+})
+
+onUnmounted(() => {
+  stopGenerating()
+})
+
+// 流式请求的中止控制器；停止按钮 / 切换会话 / 组件卸载时统一走 stopGenerating
+let abortController = null
+
+const stopGenerating = () => {
+  abortController?.abort()
+}
 
 // 1. 发送消息
 const sendMessage = async () => {
-  let firstFlag = false;
-  if (currentSessionId.value === '0') {
-    await startNewSession()
-    firstFlag = true
-  }else {
-    console.log('发送更新会话时间请求..')
-    await updateSessionTimeAPI(uesrId.value, currentSessionId.value)
-  }
+  // 校验必须在任何副作用（建会话、更新时间）之前
   const text = inputMessage.value.trim();
   if (!text || isGenerating.value) return;
+
+  let firstFlag = false;
+  if (currentSessionId.value === '0') {
+    const created = await startNewSession()
+    if (!created) return
+    firstFlag = true
+  } else {
+    // 更新会话时间失败不应阻塞发送
+    updateSessionTimeAPI(uesrId.value, currentSessionId.value).catch(() => {})
+  }
 
   // 添加用户消息
   messages.value.push({
@@ -233,66 +250,85 @@ const sendMessage = async () => {
   });
 
   inputMessage.value = '';
-  scrollToBottom();
+  scrollToBottom(true);
 
-  // 模拟 AI 思考并开始流式输出
   isGenerating.value = true;
 
-  // 添加一个空的 AI 消息占位
-  const aiMsgIndex = messages.value.length;
+  // 添加一个空的 AI 消息占位；aiMessageIndex 与后端一致：会话内 AI 消息的序号（0 起）
   messages.value.push({
     role: 'assistant',
     content: '',
-    feedback: '',
+    feedback: 'NONE',
+    aiMessageIndex: messages.value.filter(m => m.role === 'assistant').length,
+    error: false,
     loading: true,
     time: getCurrentTime()
   });
+  // 必须持有数组内的响应式代理来接收流内容；即使 loadSession 整体替换了
+  // messages，这个引用也只指向被换下的旧消息对象，不会串写到其他会话
+  const liveMsg = messages.value[messages.value.length - 1];
 
   memoryId.value = uesrId.value + ':' + currentSessionId.value
-  let response;
-  if (isWebSearch.value) {
-    response = await fetch(`/api/chat/webSearch?memoryId=${memoryId.value}&userMessage=${text}&modelId=${currentModelId.value}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': userStore.userInfo?.token
-      }
+  abortController = new AbortController()
+  try {
+    const endpoint = isWebSearch.value ? '/api/chat/webSearch' : '/api/chat';
+    const params = new URLSearchParams({
+      memoryId: memoryId.value,
+      userMessage: text,
+      modelId: currentModelId.value
     });
-  } else {
-    response = await fetch(`/api/chat?memoryId=${memoryId.value}&userMessage=${text}&modelId=${currentModelId.value}`, {
+    const response = await fetch(`${endpoint}?${params.toString()}`, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': userStore.userInfo?.token
-      }
+      headers: { 'Authorization': userStore.userInfo?.token },
+      signal: abortController.signal
     });
+    if (response.status === 401) throw new Error('登录已过期，请重新登录');
+    if (!response.ok || !response.body) throw new Error(`请求失败（HTTP ${response.status}）`);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      // 防御性过滤 token 统计哨兵（后端已过滤，这里做双保险）
+      const chunk = decoder.decode(value, { stream: true }).replace(/__TOKEN_USAGE__\d*/g, '');
+      if (chunk) {
+        liveMsg.content += chunk;
+        scrollToBottom();
+      }
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      liveMsg.content += (liveMsg.content ? '\n' : '') + '（已停止生成）';
+    } else {
+      liveMsg.error = true;
+      if (!liveMsg.content) liveMsg.content = '回复失败：' + (e.message || '请稍后重试');
+      ElMessage.error(e.message || 'AI 回复失败，请稍后重试');
+    }
+  } finally {
+    liveMsg.loading = false;
+    isGenerating.value = false;
+    abortController = null;
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const chunk = decoder.decode(value);
-    // 将 chunk 追加到当前消息中
-    messages.value[aiMsgIndex].content += chunk;
-    scrollToBottom();
-  }
-  isGenerating.value = false;
-  messages.value[aiMsgIndex].loading = false;
-
-  //如果是新会话第一次消息，需要更新会话title
+  // 新会话首条消息后，用问题内容更新侧边栏标题
+  // （仅本地乐观显示；后端暂无更新标题接口，刷新后仍显示"新会话"）
   if (firstFlag) {
-    
+    const session = historySessions.value.find(s => String(s.id) === String(currentSessionId.value));
+    if (session) session.title = text.length > 20 ? text.slice(0, 20) + '…' : text;
   }
 };
 
 // 3. 辅助功能
-const scrollToBottom = async () => {
+// 流式输出时只在用户位于底部附近才自动跟随，避免把正在回看历史的用户拽回底部；
+// force 用于发送消息、切换会话等必须回底部的场景
+const scrollToBottom = async (force = false) => {
   await nextTick();
-  if (chatContainerRef.value) {
-    chatContainerRef.value.scrollTop = chatContainerRef.value.scrollHeight;
+  const el = chatContainerRef.value;
+  if (!el) return;
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  if (force || nearBottom) {
+    el.scrollTop = el.scrollHeight;
   }
 };
 
@@ -310,26 +346,28 @@ const formatMessage = (content) => {
   return content.replace(/\n/g, '<br/>');
 };
 
-const hanldeFeedback = async (type, aiMessageindex) => {
-  const messageIndex = aiMessageindex*2 + 1;
-  if (messages.value[messageIndex]?.feedback === type){
-    type = 'NONE'
+// 直接操作消息对象本身，不再用「行下标*2+1」推算位置（有系统消息或结构变化时会错位）
+const handleFeedback = async (type, msg) => {
+  if (msg.aiMessageIndex == null) return
+  const newType = msg.feedback === type ? 'NONE' : type
+  const prev = msg.feedback
+  msg.feedback = newType
+  try {
+    await sendFeedbackAPI(uesrId.value, currentSessionId.value, msg.aiMessageIndex, newType)
+    ElMessage.success(newType === 'NONE' ? '已取消反馈' : '反馈成功')
+  } catch {
+    // 提交失败回滚本地状态，错误提示已由拦截器弹出
+    msg.feedback = prev
   }
-  messages.value[messageIndex].feedback = type
-  const res = await sendFeedbackAPI(uesrId.value, currentSessionId.value, aiMessageindex, type)
-  ElMessage.success('反馈成功')
 }
 
-function getFeedbackButtonColor(i, type){
-  if (type === 'HELPFUL') {
-    return messages.value[i].feedback === 'HELPFUL' ? 'green' : ''
-  } else {
-    return messages.value[i].feedback === 'NOT_HELPFUL' ? 'red' : ''
-  }
+function getFeedbackButtonColor(msg, type){
+  if (msg.feedback !== type) return ''
+  return type === 'HELPFUL' ? '#67C23A' : '#F56C6C'
 }
 
 const handleCreateTicket = async () => {
-  const res =  await createNewTicketAPI({title: ticketForm.title, content: ticketForm.content, userId: uesrId.value})
+  await createNewTicketAPI({title: ticketForm.title, content: ticketForm.content, userId: uesrId.value})
   ticketDialogVisible.value = false
   ElMessage.success('工单创建成功！')
 }
@@ -481,6 +519,13 @@ const handleCreateTicket = async () => {
   color: #303133;
   box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
   border-top-left-radius: 2px;
+}
+
+/* 回复失败的气泡 */
+.message-ai .bubble-error {
+  color: #c45656;
+  border: 1px solid #fbc4c4;
+  background-color: #fef0f0;
 }
 
 .time-stamp {

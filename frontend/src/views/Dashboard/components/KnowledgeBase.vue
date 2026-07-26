@@ -30,6 +30,7 @@
       <el-table
         ref="tableRef"
         :data="documentList"
+        v-loading="listLoading"
         row-key="id"
         stripe
         style="width: 100%"
@@ -97,6 +98,7 @@
           layout="total, prev, pager, next"
           :total="totalDocuments"
           :page-size="pageSize"
+          :current-page="currentPage"
           @current-change="handlePageChange"
         />
       </div>
@@ -128,6 +130,7 @@ const pollingTimers = new Map()
 const tableRef = ref()
 const selectedRows = ref([])
 const batchSubmitting = ref(false)
+const listLoading = ref(false)
 
 const ACTIVE_JOB_STATUSES = new Set(['PENDING', 'RUNNING', 'RETRY_WAITING'])
 const selectedIngestibleRows = computed(() => selectedRows.value.filter(row => !isJobActive(row)))
@@ -141,15 +144,19 @@ onUnmounted(() => {
 })
 
 const fetchDocumentList = async () => {
-  // 实际项目中：调用后端 API 获取文档列表，带上分页参数
-  const res = await getDocuments({ pageSize: pageSize.value, currentPage: currentPage.value})
-  totalDocuments.value = res.data.totalCount
-  documentList.value = res.data.results || []
-  documentList.value.forEach(row => {
-    if (shouldResumePolling(row)) {
-      startPollingJob(row, row.currentIngestJobId, false)
-    }
-  })
+  listLoading.value = true
+  try {
+    const res = await getDocuments({ pageSize: pageSize.value, currentPage: currentPage.value})
+    totalDocuments.value = res.data.totalCount
+    documentList.value = res.data.results || []
+    documentList.value.forEach(row => {
+      if (shouldResumePolling(row)) {
+        startPollingJob(row, row.currentIngestJobId, false)
+      }
+    })
+  } finally {
+    listLoading.value = false
+  }
 };
 
 const formatStatus = (row) => {
@@ -182,6 +189,11 @@ const getStatusTagType = (row) => {
 };
 
 const handleUploadSuccess = (response, file) => {
+  // HTTP 200 但业务失败（code=0）也会走到 on-success，必须检查业务码
+  if (response?.code !== 1) {
+    ElMessage.error(`文件 ${file.name} 上传失败: ${response?.message || '未知错误'}`);
+    return;
+  }
   ElMessage.success(`文件 ${file.name} 上传成功`);
 
   // 重新加载列表，更新状态

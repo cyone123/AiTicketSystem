@@ -27,7 +27,8 @@
         </el-table>
 
         <div class="pagination-area">
-          <el-pagination layout="total, prev, pager, next" :total="datasetTotal" :page-size="pageSize" @current-change="page => loadDatasets(page)" />
+          <el-pagination layout="total, prev, pager, next" :total="datasetTotal" :page-size="pageSize"
+            :current-page="datasetPage" @current-change="page => loadDatasets(page)" />
         </div>
 
         <div v-if="selectedDataset" class="section-band">
@@ -76,7 +77,8 @@
           </el-table-column>
         </el-table>
         <div class="pagination-area">
-          <el-pagination layout="total, prev, pager, next" :total="runTotal" :page-size="pageSize" @current-change="page => loadRuns(page)" />
+          <el-pagination layout="total, prev, pager, next" :total="runTotal" :page-size="pageSize"
+            :current-page="runPage" @current-change="page => loadRuns(page)" />
         </div>
       </el-tab-pane>
 
@@ -114,7 +116,8 @@
           </el-table-column>
         </el-table>
         <div class="pagination-area">
-          <el-pagination layout="total, prev, pager, next" :total="traceTotal" :page-size="pageSize" @current-change="page => loadTraces(page)" />
+          <el-pagination layout="total, prev, pager, next" :total="traceTotal" :page-size="pageSize"
+            :current-page="tracePage" @current-change="page => loadTraces(page)" />
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -314,6 +317,9 @@ const routes = ['LOCAL_KB', 'WEB_SEARCH', 'TICKET_ESCALATION', 'REFUSE', 'NO_ANS
 
 const datasets = ref([])
 const datasetTotal = ref(0)
+const datasetPage = ref(1)
+const runPage = ref(1)
+const tracePage = ref(1)
 const selectedDataset = ref(null)
 const cases = ref([])
 const runs = ref([])
@@ -352,6 +358,7 @@ onMounted(() => {
 })
 
 const loadDatasets = async (page = 1) => {
+  datasetPage.value = page
   const res = await pageEvalDatasetsAPI({ pageSize, currentPage: page })
   datasets.value = res.data.results
   datasetTotal.value = res.data.totalCount
@@ -364,12 +371,14 @@ const loadCases = async (page = 1) => {
 }
 
 const loadRuns = async (page = 1) => {
+  runPage.value = page
   const res = await pageEvalRunsAPI({ pageSize, currentPage: page })
   runs.value = res.data.results
   runTotal.value = res.data.totalCount
 }
 
 const loadTraces = async (page = 1) => {
+  tracePage.value = page
   const res = await pageRagTracesAPI({ pageSize, currentPage: page })
   traces.value = res.data.results
   traceTotal.value = res.data.totalCount

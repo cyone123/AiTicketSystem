@@ -6,7 +6,8 @@
       </template>
 
       <div class="filter-area">
-        <el-input v-model="searchQuery" placeholder="搜索工单标题/内容" clearable style="width: 300px; margin-right: 15px;" />
+        <el-input v-model="searchQuery" placeholder="搜索工单标题/内容" clearable style="width: 300px; margin-right: 15px;"
+          @keyup.enter="handleSearch" />
         <el-select v-model="filterStatus" placeholder="筛选状态" clearable style="width: 140px; margin-right: 15px;">
           <el-option label="待受理" :value="1" />
           <el-option label="已分派" :value="2" />
@@ -14,10 +15,10 @@
           <el-option label="已关闭" :value="4" />
           <el-option label="已取消" :value="5" />
         </el-select>
-        <el-button type="primary" :icon="Search" @click="fetchTickets">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
       </div>
 
-      <el-table :data="ticketList" stripe style="width: 100%; margin-top: 20px;">
+      <el-table :data="ticketList" v-loading="loading" stripe style="width: 100%; margin-top: 20px;">
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="title" label="工单标题" min-width="200" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" width="110">
@@ -91,7 +92,7 @@
 
       <div class="pagination-area">
         <el-pagination layout="total, prev, pager, next, sizes" :total="totalTickets" :page-size="pageSize"
-          @current-change="handlePageChange" @size-change="handleSizeChange" />
+          :current-page="currentPage" @current-change="handlePageChange" @size-change="handleSizeChange" />
       </div>
     </el-card>
   </div>
@@ -99,8 +100,10 @@
 
 <script setup>
 import { ref, onMounted } from 'vue';
+
+defineOptions({ name: 'MyTicketList' });
 import { Search } from '@element-plus/icons-vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { getAllTicketsAPI, getTicketDetailAPI, cancelTicketAPI } from '@/apis/ticket';
 import { useUserStore } from '@/stores/userStore';
 
@@ -112,6 +115,7 @@ const pageSize = ref(10);
 const searchQuery = ref(null);
 const filterStatus = ref(null);
 const currentPage = ref(1);
+const loading = ref(false);
 const userStore = useUserStore();
 
 onMounted(() => {
@@ -121,16 +125,27 @@ onMounted(() => {
 const currentUserId = () => userStore.userInfo?.userId || userStore.userInfo?.id;
 
 const fetchTickets = async () => {
-  const pageSizeDTO = {
-    pageSize: pageSize.value,
-    currentPage: currentPage.value,
-    status: filterStatus.value,
-    searchQuery: searchQuery.value === '' ? null : searchQuery.value,
-    userId: currentUserId()
-  };
-  const res = await getAllTicketsAPI(pageSizeDTO);
-  ticketList.value = res.data.results;
-  totalTickets.value = res.data.totalCount;
+  loading.value = true;
+  try {
+    const pageSizeDTO = {
+      pageSize: pageSize.value,
+      currentPage: currentPage.value,
+      status: filterStatus.value,
+      searchQuery: searchQuery.value === '' ? null : searchQuery.value,
+      userId: currentUserId()
+    };
+    const res = await getAllTicketsAPI(pageSizeDTO);
+    ticketList.value = res.data.results;
+    totalTickets.value = res.data.totalCount;
+  } finally {
+    loading.value = false;
+  }
+};
+
+// 查询条件变化后从第 1 页开始，避免停留在旧页码上看到"无数据"的假象
+const handleSearch = () => {
+  currentPage.value = 1;
+  fetchTickets();
 };
 
 const handleDetail = async (id) => {
@@ -140,6 +155,16 @@ const handleDetail = async (id) => {
 };
 
 const handleCancel = async (id) => {
+  // 取消是不可逆的状态流转，必须二次确认
+  try {
+    await ElMessageBox.confirm('确认取消该工单吗？取消后无法恢复。', '提示', {
+      confirmButtonText: '确认取消',
+      cancelButtonText: '再想想',
+      type: 'warning'
+    });
+  } catch {
+    return;
+  }
   await cancelTicketAPI(id, '员工取消工单');
   fetchTickets();
   ElMessage.success('取消成功');

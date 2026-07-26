@@ -35,7 +35,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, onMounted } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { getModelDetailAPI } from '@/apis/model';
 
 const props = defineProps({

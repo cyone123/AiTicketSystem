@@ -13,7 +13,11 @@ export const useUserStore = defineStore('user', () => {
 
   const getUserInfo = async ({ username, password }) => {
     const res = await login({ username, password })
-    userInfo.value = res.data || {}
+    // 后端登录失败时返回 HTTP 200 + code=0，axios 不会 reject，这里必须显式抛错
+    if (res.code !== 1 || !res.data?.token) {
+      throw new Error(res.message || '用户名或密码错误')
+    }
+    userInfo.value = res.data
   }
 
   const clearUserInfo = () => {

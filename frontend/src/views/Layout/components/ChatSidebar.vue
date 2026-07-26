@@ -56,22 +56,14 @@ import {
   Setting,
   ChatLineSquare
 } from '@element-plus/icons-vue';
-import { ElMessageBox } from 'element-plus';
-import { ElMessage } from 'element-plus';
-
 // ----------------------------------------------------
 // Props 和 Emits 定义
 // ----------------------------------------------------
-const props = defineProps({
-  // 历史对话列表数据
+defineProps({
+  // 历史对话列表数据（对接后端 ai_session 表）
   conversationList: {
     type: Array,
-    default: () => [
-      // 模拟数据结构，对接后端 ai_session 表
-      { id: 1, title: '帮我查一下最近的订单', updateTime: '2025-11-29 10:30' },
-      { id: 2, title: '如何提交 IT 故障工单', updateTime: '2025-11-28 15:45' },
-      { id: 3, title: '关于报销流程的咨询', updateTime: '2025-11-27 11:00' },
-    ]
+    default: () => []
   },
   // 当前激活的会话ID
   activeSessionId: {

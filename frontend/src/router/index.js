@@ -66,7 +66,7 @@ const router = createRouter({
       {
         path: 'prompt',
         component: PromptManagement,
-        meta: { title: '模型管理' }
+        meta: { title: '提示词管理' }
       },
       {
         path: 'rag-evaluation',
@@ -80,14 +80,27 @@ const router = createRouter({
 
 
 
-router.beforeEach((to, from) => {
+router.beforeEach((to) => {
   const userStore = useUserStore()
-  if (to.meta.requiresAuth && userStore.userInfo?.role != 'admin') {
+  const loggedIn = !!userStore.userInfo?.token
+
+  if (to.path === '/login') {
+    return true
+  }
+
+  // 所有后端接口（除登录/注册）都要求 JWT，未登录一律先去登录页，
+  // 避免进入页面后每个请求都弹 401 错误
+  if (!loggedIn) {
     return {
       path: '/login',
-      // 保存我们所在的位置，以便以后再来
+      // 保存我们所在的位置，以便登录后回跳
       query: { redirect: to.fullPath },
     }
+  }
+
+  // 已登录但非管理员访问后台：回首页（再跳登录页没有意义）
+  if (to.meta.requiresAuth && userStore.userInfo?.role != 'admin') {
+    return { path: '/' }
   }
 })
 

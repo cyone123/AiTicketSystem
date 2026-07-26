@@ -61,8 +61,8 @@
           <div class="feedback-display">
             <div class="feedback-item">
               <span class="feedback-label helpful">有用评价 ({{ stats.feedback.helpful }})</span>
-              <el-progress 
-                :percentage="stats.feedback.helpful" 
+              <el-progress
+                :percentage="feedbackPercent('helpful')"
                 :show-text="false"
                 :stroke-width="14"
                 status="success"
@@ -70,15 +70,17 @@
             </div>
             <div class="feedback-item">
               <span class="feedback-label not-helpful">无用评价 ({{ stats.feedback.notHelpful }})</span>
-              <el-progress 
-                :percentage="stats.feedback.notHelpful" 
+              <el-progress
+                :percentage="feedbackPercent('notHelpful')"
                 :show-text="false"
                 :stroke-width="14"
                 status="exception"
               />
             </div>
              <div class="feedback-summary">
-                <el-tag type="success" size="large">满意度：{{ stats.feedback.helpful/(stats.feedback.notHelpful+stats.feedback.helpful)*100.00 }}%</el-tag>
+                <el-tag :type="satisfaction === null ? 'info' : 'success'" size="large">
+                  {{ satisfaction === null ? '暂无反馈数据' : `满意度：${satisfaction}%` }}
+                </el-tag>
             </div>
           </div>
         </el-card>
@@ -98,13 +100,12 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
-import { 
-  Coin, 
-  ChatLineRound, 
-  Tickets, 
-  User, 
-  StarFilled 
+import { onMounted, onUnmounted, ref, computed } from 'vue';
+import {
+  Coin,
+  ChatLineRound,
+  Tickets,
+  User
 } from '@element-plus/icons-vue';
 import { getStatisticsAPI } from '@/apis/messageFeedback';
 import * as echarts from 'echarts';
@@ -140,8 +141,8 @@ async function poll(){
     await getStatistics()
     initTokenChart()
     initLatencyChart()
-  } catch (error) {
-
+  } catch {
+    // 单次轮询失败不打断轮询循环，错误提示已由 axios 拦截器弹出
   } finally {
     timer = setTimeout(poll, 10000)
   }
@@ -187,6 +188,21 @@ const stats = ref({
     sampleCountList: []
   }
 });
+
+// 满意度：无反馈时返回 null（显示"暂无"而不是 NaN%），有反馈时保留一位小数
+const satisfaction = computed(() => {
+  const { helpful, notHelpful } = stats.value.feedback
+  const total = helpful + notHelpful
+  return total ? (helpful / total * 100).toFixed(1) : null
+})
+
+// el-progress 需要的是百分比占比，不是原始计数
+const feedbackPercent = (key) => {
+  const { helpful, notHelpful } = stats.value.feedback
+  const total = helpful + notHelpful
+  if (!total) return 0
+  return Math.round((key === 'helpful' ? helpful : notHelpful) / total * 100)
+}
 
 // ----------------------------------------------------
 // 格式化数字，增加千位分隔符

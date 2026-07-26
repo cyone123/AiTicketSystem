@@ -61,7 +61,7 @@ import {
 } from '@element-plus/icons-vue';
 
 // ---------------- Props ----------------
-const props = defineProps({
+defineProps({
   visible: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
   sessionTitle: { type: String, default: '会话详情' },
@@ -73,7 +73,7 @@ const props = defineProps({
 });
 
 // ---------------- Emits ----------------
-const emit = defineEmits(['update:visible']);
+defineEmits(['update:visible']);
 
 // ---------------- 辅助方法 ----------------
 const formatMessage = (content) => {

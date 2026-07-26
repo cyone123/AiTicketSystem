@@ -45,10 +45,15 @@ const props = defineProps({
 });
 
 const form = ref({})
+const tagString = ref('')
 
 const emit = defineEmits(['update:visible', 'save-prompt'])
 
 const submitForm = () => {
+  form.value.tags = tagString.value
+    .split(/[,，]/)
+    .map(tag => tag.trim())
+    .filter(Boolean)
   emit('save-prompt', form.value)
 }
 
@@ -56,12 +61,14 @@ watch(() => props.promptData, async (newVal) => {
     // 当父组件传入数据时，更新表单
     if (newVal) {
         form.value = newVal
+        tagString.value = Array.isArray(newVal.tags) ? newVal.tags.join(', ') : (newVal.tags || '')
     }
 }, { immediate: true });
 
 watch(() => props.visible, (newVal) => {
   if (!newVal) {
     form.value = {}
+    tagString.value = ''
   }
 })
 
