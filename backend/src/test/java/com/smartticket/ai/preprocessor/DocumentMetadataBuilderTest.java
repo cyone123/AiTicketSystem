@@ -14,7 +14,7 @@ class DocumentMetadataBuilderTest {
     @Test
     void buildCreatesLangChain4jMetadata() {
         SourceDocument sourceDocument = new SourceDocument(
-                7,
+                7L,
                 "faq.pdf",
                 "stored-faq.pdf",
                 LocalDateTime.now(),

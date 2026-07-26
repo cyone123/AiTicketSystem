@@ -1,6 +1,8 @@
 package com.smartticket.entity;
 
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -25,7 +27,8 @@ public class SourceDocument implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    private Integer id;
+    @TableId(type = IdType.AUTO)
+    private Long id;
 
     private String title;
 
@@ -49,7 +52,7 @@ public class SourceDocument implements Serializable {
 
     private LocalDateTime updateTime;
 
-    public SourceDocument(Integer id, String title, String storageName, LocalDateTime createTime, Integer status) {
+    public SourceDocument(Long id, String title, String storageName, LocalDateTime createTime, Integer status) {
         this.id = id;
         this.title = title;
         this.storageName = storageName;

@@ -4,20 +4,38 @@
       <template #header>
         <div class="card-header">
           <span>RAG 知识库文档列表</span>
-          <el-upload
-            action="/api/document/upload"
-            :on-success="handleUploadSuccess"
-            :on-error="handleUploadError"
-            :show-file-list="false"
-            :headers="{ Authorization: userStore.userInfo?.token }"
-            accept=".pdf,.doc,.docx,.txt"
-          >
-            <el-button type="primary" :icon="Upload">上传新文档</el-button>
-          </el-upload>
+          <div class="header-actions">
+            <el-button
+              type="success"
+              :loading="batchSubmitting"
+              :disabled="selectedIngestibleRows.length === 0"
+              @click="handleBatchIngest"
+            >
+              批量开始索引<span v-if="selectedIngestibleRows.length">（{{ selectedIngestibleRows.length }}）</span>
+            </el-button>
+            <el-upload
+              action="/api/document/upload"
+              :on-success="handleUploadSuccess"
+              :on-error="handleUploadError"
+              :show-file-list="false"
+              :headers="{ Authorization: userStore.userInfo?.token }"
+              accept=".pdf,.doc,.docx,.txt"
+            >
+              <el-button type="primary" :icon="Upload">上传新文档</el-button>
+            </el-upload>
+          </div>
         </div>
       </template>
 
-      <el-table :data="documentList" stripe style="width: 100%">
+      <el-table
+        ref="tableRef"
+        :data="documentList"
+        row-key="id"
+        stripe
+        style="width: 100%"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="50" :selectable="isRowSelectable" />
         <el-table-column prop="title" label="文档名称" width="350" />
         <el-table-column prop="chunkCount" label="切片数量" width="100" />
         <el-table-column prop="status" label="处理状态" width="200">
@@ -54,14 +72,20 @@
               size="small"
               type="success"
               :loading="isJobActive(scope.row)"
-              :disabled="isJobActive(scope.row)"
+              :disabled="batchSubmitting || isJobActive(scope.row)"
               @click="handleIngest(scope.row)"
             >
               {{ isJobActive(scope.row) ? '索引中' : '开始索引' }}
             </el-button>
             <el-popconfirm title="确定删除该文档吗？" @confirm="handleDelete(scope.row)">
               <template #reference>
-                <el-button size="small" type="danger" :disabled="isJobActive(scope.row)">删除</el-button>
+                <el-button
+                  size="small"
+                  type="danger"
+                  :disabled="batchSubmitting || isJobActive(scope.row)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-popconfirm>
           </template>
@@ -81,11 +105,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { Upload } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/stores/userStore';
-import { getDocuments, ingestDocument, getIngestJob, deleteDocument } from '@/apis/document';
+import {
+  getDocuments,
+  ingestDocument,
+  ingestDocuments,
+  getIngestJob,
+  deleteDocument
+} from '@/apis/document';
 
 // 模拟数据结构，对应数据库的 kb_document 表
 const documentList = ref([]);
@@ -95,8 +125,12 @@ const pageSize = ref(10);
 const currentPage = ref(1);
 const userStore = useUserStore()
 const pollingTimers = new Map()
+const tableRef = ref()
+const selectedRows = ref([])
+const batchSubmitting = ref(false)
 
 const ACTIVE_JOB_STATUSES = new Set(['PENDING', 'RUNNING', 'RETRY_WAITING'])
+const selectedIngestibleRows = computed(() => selectedRows.value.filter(row => !isJobActive(row)))
 
 onMounted(() => {
   fetchDocumentList();
@@ -189,6 +223,42 @@ const handleIngest = async (row) => {
   }
 }
 
+const handleBatchIngest = async () => {
+  const rows = [...selectedIngestibleRows.value]
+  if (rows.length === 0) {
+    ElMessage.warning('请先选择需要索引的文档')
+    return
+  }
+
+  batchSubmitting.value = true
+  try {
+    const res = await ingestDocuments(rows.map(row => row.id))
+    if (res.code !== 1 || !res.data) {
+      ElMessage.error('批量索引任务提交失败')
+      return
+    }
+
+    const rowMap = new Map(rows.map(row => [String(row.id), row]))
+    for (const item of res.data.results || []) {
+      const row = rowMap.get(String(item.documentId))
+      if (!row || !item.success || !item.job) {
+        continue
+      }
+      applyJobToRow(row, item.job)
+      startPollingJob(row, item.job.id, true)
+    }
+
+    if (res.data.failedCount > 0) {
+      ElMessage.warning(`已提交 ${res.data.submittedCount} 个文档，${res.data.failedCount} 个提交失败`)
+    } else {
+      ElMessage.success(`已提交 ${res.data.submittedCount} 个文档的索引任务`)
+    }
+    tableRef.value?.clearSelection()
+  } finally {
+    batchSubmitting.value = false
+  }
+}
+
 const handleViewDetail = (row) => {
     ElMessage.info(`查看文档详情: ${row.title}`);
     // 实际项目中：可以弹窗展示文档切片内容，或跳转到详情页
@@ -205,6 +275,14 @@ const shouldResumePolling = (row) => {
 
 const isJobActive = (row) => {
   return ACTIVE_JOB_STATUSES.has(row.ingestJobStatus)
+}
+
+const isRowSelectable = (row) => {
+  return !batchSubmitting.value && !isJobActive(row)
+}
+
+const handleSelectionChange = (rows) => {
+  selectedRows.value = rows
 }
 
 const startPollingJob = (row, jobId, immediate) => {
@@ -235,7 +313,7 @@ const startPollingJob = (row, jobId, immediate) => {
         ElMessage.error(`文档: ${row.title} 索引失败`)
         fetchDocumentList()
       }
-    } catch (error) {
+    } catch {
       stopPollingJob(normalizedJobId)
     }
   }
@@ -319,7 +397,16 @@ const formatPhase = (phase) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   font-weight: bold;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .pagination-area {

@@ -147,7 +147,7 @@ public class EmbeddingStoreIngestorUtils {
         };
     }
 
-    public void deleteEmbeddings(Integer documentId) {
+    public void deleteEmbeddings(Long documentId) {
         if (documentId == null) {
             return;
         }

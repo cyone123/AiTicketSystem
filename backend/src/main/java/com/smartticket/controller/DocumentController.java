@@ -1,9 +1,11 @@
 package com.smartticket.controller;
 
+import com.smartticket.dto.DocumentBatchIngestDTO;
 import com.smartticket.dto.DocumentPageQueryDTO;
 import com.smartticket.result.PageResult;
 import com.smartticket.result.Result;
 import com.smartticket.service.impl.SourceDocumentServiceImpl;
+import com.smartticket.vo.DocumentBatchIngestResultVO;
 import com.smartticket.vo.DocumentIngestJobVO;
 import com.smartticket.vo.SourceDocumentVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,9 +32,17 @@ public class DocumentController {
 
     @Operation(summary = "文档嵌入向量库")
     @GetMapping("/ingest")
-    public Result<DocumentIngestJobVO> ingest(@RequestParam Integer documentId){
+    public Result<DocumentIngestJobVO> ingest(@RequestParam Long documentId){
         DocumentIngestJobVO job = documentService.ingest(documentId);
         return Result.success(job);
+    }
+
+    @Operation(summary = "批量提交文档嵌入任务")
+    @PostMapping("/ingest/batch")
+    public Result<DocumentBatchIngestResultVO> batchIngest(@RequestBody DocumentBatchIngestDTO batchIngestDTO) {
+        return Result.success(documentService.ingestBatch(
+                batchIngestDTO == null ? null : batchIngestDTO.getDocumentIds()
+        ));
     }
 
     @Operation(summary = "获取文档嵌入任务状态")
@@ -43,7 +53,7 @@ public class DocumentController {
 
     @Operation(summary = "获取文档当前嵌入任务")
     @GetMapping("/ingest/active")
-    public Result<DocumentIngestJobVO> getActiveIngestJob(@RequestParam Integer documentId) {
+    public Result<DocumentIngestJobVO> getActiveIngestJob(@RequestParam Long documentId) {
         return Result.success(documentService.getActiveIngestJob(documentId));
     }
 
@@ -63,7 +73,7 @@ public class DocumentController {
 
     @Operation(summary = "删除文档")
     @GetMapping("/delete")
-    public Result delete(@RequestParam Integer documentId){
+    public Result delete(@RequestParam Long documentId){
         documentService.delete(documentId);
         return Result.success();
     }

@@ -21,6 +21,16 @@ export const ingestDocument = (id) => {
   })
 }
 
+export const ingestDocuments = (documentIds) => {
+  return request({
+    url: 'document/ingest/batch',
+    method: 'POST',
+    data: {
+      documentIds
+    }
+  })
+}
+
 export const getIngestJob = (jobId) => {
   return request({
     url: 'document/ingest/job',

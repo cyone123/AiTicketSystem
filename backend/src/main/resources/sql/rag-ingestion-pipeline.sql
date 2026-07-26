@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS document_ingest_job (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    document_id INT NOT NULL,
+    document_id BIGINT NOT NULL,
     status VARCHAR(32) NOT NULL,
     phase VARCHAR(64) NOT NULL,
     attempt_count INT NOT NULL DEFAULT 0,

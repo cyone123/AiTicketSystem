@@ -132,7 +132,7 @@ class DocumentPreprocessingServiceIngestionTest {
     }
 
     private SourceDocument sourceDocument() {
-        return new SourceDocument(7, "handbook.pdf", "stored.pdf", LocalDateTime.now(), 0);
+        return new SourceDocument(7L, "handbook.pdf", "stored.pdf", LocalDateTime.now(), 0);
     }
 
     private TextSegment segment(String text) {

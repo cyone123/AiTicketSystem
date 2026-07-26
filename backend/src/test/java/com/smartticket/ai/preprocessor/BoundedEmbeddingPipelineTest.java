@@ -125,7 +125,7 @@ class BoundedEmbeddingPipelineTest {
         PgVectorEmbeddingStore embeddingStore = mock(PgVectorEmbeddingStore.class);
         ElasticsearchChunkIndexService chunkIndexService = mock(ElasticsearchChunkIndexService.class);
         SourceDocument document = new SourceDocument(
-                7, "handbook.pdf", "stored.pdf", LocalDateTime.now(), 0
+                7L, "handbook.pdf", "stored.pdf", LocalDateTime.now(), 0
         );
         List<TextSegment> segments = new ArrayList<>();
         for (int i = 1; i <= segmentCount; i++) {

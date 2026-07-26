@@ -51,10 +51,10 @@ class DocumentIngestJobServiceTest {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
         DocumentIngestJob activeJob = job(DocumentIngestJobStatus.RUNNING, 1);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
-        when(fixture.jobMapper.selectActiveByDocumentId(7)).thenReturn(activeJob);
+        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
+        when(fixture.jobMapper.selectActiveByDocumentId(7L)).thenReturn(activeJob);
 
-        DocumentIngestJobVO result = fixture.service.submit(7);
+        DocumentIngestJobVO result = fixture.service.submit(7L);
 
         assertEquals(activeJob.getId(), result.getId());
         assertEquals(DocumentIngestJobStatus.RUNNING, result.getStatus());
@@ -65,15 +65,15 @@ class DocumentIngestJobServiceTest {
     void submitCreatesPendingJobWithoutEnqueuingAnotherWorkerLoop() {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
-        when(fixture.jobMapper.selectActiveByDocumentId(7)).thenReturn(null);
+        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
+        when(fixture.jobMapper.selectActiveByDocumentId(7L)).thenReturn(null);
         doAnswer(invocation -> {
             DocumentIngestJob job = invocation.getArgument(0);
             job.setId(99L);
             return 1;
         }).when(fixture.jobMapper).insert(any(DocumentIngestJob.class));
 
-        DocumentIngestJobVO result = fixture.service.submit(7);
+        DocumentIngestJobVO result = fixture.service.submit(7L);
 
         assertEquals(99L, result.getId());
         assertEquals(DocumentIngestJobStatus.PENDING, result.getStatus());
@@ -97,12 +97,12 @@ class DocumentIngestJobServiceTest {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
         DocumentIngestJob activeJob = job(DocumentIngestJobStatus.PENDING, 0);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
-        when(fixture.jobMapper.selectActiveByDocumentId(7)).thenReturn(null, activeJob);
+        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
+        when(fixture.jobMapper.selectActiveByDocumentId(7L)).thenReturn(null, activeJob);
         doThrow(new DuplicateKeyException("duplicate active job"))
                 .when(fixture.jobMapper).insert(any(DocumentIngestJob.class));
 
-        DocumentIngestJobVO result = fixture.service.submit(7);
+        DocumentIngestJobVO result = fixture.service.submit(7L);
 
         assertEquals(activeJob.getId(), result.getId());
         assertEquals(DocumentIngestJobStatus.PENDING, result.getStatus());
@@ -157,7 +157,7 @@ class DocumentIngestJobServiceTest {
         when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
                 .thenReturn(1);
         when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
         when(fixture.jobMapper.update(any(Wrapper.class))).thenReturn(0);
 
         fixture.service.processCandidate(3L);
@@ -175,7 +175,7 @@ class DocumentIngestJobServiceTest {
         when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
                 .thenReturn(1);
         when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
         when(fixture.jobMapper.update(any(Wrapper.class))).thenReturn(1, 0);
         when(fixture.sourceDocumentMapper.update(any(Wrapper.class))).thenReturn(1);
 
@@ -210,7 +210,7 @@ class DocumentIngestJobServiceTest {
         when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
                 .thenReturn(1);
         when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
         when(fixture.jobMapper.renewLease(eq(3L), anyString(), anyString(), any(), any())).thenReturn(0);
         doThrow(new IllegalStateException("embedding down")).when(fixture.ingestorUtils)
                 .ingest(eq(document), eq(claimedJob), any());
@@ -241,7 +241,7 @@ class DocumentIngestJobServiceTest {
         when(fixture.jobMapper.claimJob(eq(3L), anyString(), anyString(), any(), any(), eq(3), anyString()))
                 .thenReturn(1);
         when(fixture.jobMapper.selectById(3L)).thenReturn(claimedJob);
-        when(fixture.sourceDocumentMapper.selectById(7)).thenReturn(document);
+        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
         when(fixture.jobMapper.update(any(Wrapper.class))).thenReturn(1);
         when(fixture.sourceDocumentMapper.update(any(Wrapper.class))).thenReturn(1);
     }
@@ -291,7 +291,7 @@ class DocumentIngestJobServiceTest {
     }
 
     private SourceDocument sourceDocument(Integer status, String readyVersion) {
-        SourceDocument document = new SourceDocument(7, "handbook.pdf", "stored.pdf", LocalDateTime.now(), status);
+        SourceDocument document = new SourceDocument(7L, "handbook.pdf", "stored.pdf", LocalDateTime.now(), status);
         document.setReadyIngestVersion(readyVersion);
         return document;
     }
@@ -299,7 +299,7 @@ class DocumentIngestJobServiceTest {
     private DocumentIngestJob job(String status, int attemptCount) {
         return DocumentIngestJob.builder()
                 .id(3L)
-                .documentId(7)
+                .documentId(7L)
                 .status(status)
                 .phase("PHASE")
                 .attemptCount(attemptCount)

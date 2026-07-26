@@ -15,7 +15,7 @@ class ElasticsearchChunkDocumentTest {
     @Test
     void fromSegmentPreservesTextAndMetadata() {
         SourceDocument sourceDocument = new SourceDocument(
-                7,
+                7L,
                 "handbook.pdf",
                 "stored-handbook.pdf",
                 LocalDateTime.now(),

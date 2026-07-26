@@ -4,6 +4,7 @@ import com.smartticket.dto.DocumentPageQueryDTO;
 import com.smartticket.entity.SourceDocument;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.smartticket.result.PageResult;
+import com.smartticket.vo.DocumentBatchIngestResultVO;
 import com.smartticket.vo.DocumentIngestJobVO;
 import com.smartticket.vo.SourceDocumentVO;
 import org.springframework.web.multipart.MultipartFile;
@@ -21,15 +22,17 @@ import java.util.List;
  */
 public interface ISourceDocumentService extends IService<SourceDocument> {
 
-    DocumentIngestJobVO ingest(Integer documentId);
+    DocumentIngestJobVO ingest(Long documentId);
+
+    DocumentBatchIngestResultVO ingestBatch(List<Long> documentIds);
 
     SourceDocumentVO upload(MultipartFile file) throws IOException;
 
     PageResult<SourceDocumentVO> pageQuery(DocumentPageQueryDTO documentPageQueryDTO);
 
-    void delete(Integer documentId);
+    void delete(Long documentId);
 
     DocumentIngestJobVO getIngestJob(Long jobId);
 
-    DocumentIngestJobVO getActiveIngestJob(Integer documentId);
+    DocumentIngestJobVO getActiveIngestJob(Long documentId);
 }

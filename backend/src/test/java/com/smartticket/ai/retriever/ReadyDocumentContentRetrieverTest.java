@@ -27,7 +27,7 @@ class ReadyDocumentContentRetrieverTest {
         SourceDocumentMapper mapper = mock(SourceDocumentMapper.class);
         SourceDocument document = sourceDocument();
         document.setReadyIngestVersion(null);
-        when(mapper.selectById(7)).thenReturn(document);
+        when(mapper.selectById(7L)).thenReturn(document);
         ReadyDocumentContentRetriever retriever = new ReadyDocumentContentRetriever(delegate, mapper);
 
         List<Content> contents = retriever.retrieve(Query.from("question"));
@@ -44,7 +44,7 @@ class ReadyDocumentContentRetrieverTest {
         SourceDocumentMapper mapper = mock(SourceDocumentMapper.class);
         SourceDocument document = sourceDocument();
         document.setReadyIngestVersion("v2");
-        when(mapper.selectById(7)).thenReturn(document);
+        when(mapper.selectById(7L)).thenReturn(document);
         ReadyDocumentContentRetriever retriever = new ReadyDocumentContentRetriever(delegate, mapper);
 
         List<Content> contents = retriever.retrieve(Query.from("question"));
@@ -58,6 +58,6 @@ class ReadyDocumentContentRetrieverTest {
     }
 
     private SourceDocument sourceDocument() {
-        return new SourceDocument(7, "handbook.pdf", "stored.pdf", LocalDateTime.now(), 2);
+        return new SourceDocument(7L, "handbook.pdf", "stored.pdf", LocalDateTime.now(), 2);
     }
 }

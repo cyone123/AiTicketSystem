@@ -21,7 +21,7 @@ public interface DocumentIngestJobMapper extends BaseMapper<DocumentIngestJob> {
             ORDER BY create_time DESC
             LIMIT 1
             """)
-    DocumentIngestJob selectActiveByDocumentId(@Param("documentId") Integer documentId);
+    DocumentIngestJob selectActiveByDocumentId(@Param("documentId") Long documentId);
 
     @Select("""
             SELECT * FROM document_ingest_job

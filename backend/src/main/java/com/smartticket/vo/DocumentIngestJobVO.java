@@ -23,7 +23,8 @@ public class DocumentIngestJobVO implements Serializable {
 
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
-    private Integer documentId;
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long documentId;
     private String status;
     private String phase;
     private Integer attemptCount;

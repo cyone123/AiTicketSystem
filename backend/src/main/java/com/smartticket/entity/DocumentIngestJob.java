@@ -22,7 +22,7 @@ public class DocumentIngestJob implements Serializable {
 
     @TableId(type = IdType.AUTO)
     private Long id;
-    private Integer documentId;
+    private Long documentId;
     private String status;
     private String phase;
     private Integer attemptCount;

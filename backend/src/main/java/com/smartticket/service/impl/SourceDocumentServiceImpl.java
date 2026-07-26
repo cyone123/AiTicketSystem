@@ -16,6 +16,8 @@ import com.smartticket.service.DocumentIngestJobService;
 import com.smartticket.service.ISourceDocumentService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.smartticket.vo.DocumentIngestJobVO;
+import com.smartticket.vo.DocumentBatchIngestItemVO;
+import com.smartticket.vo.DocumentBatchIngestResultVO;
 import com.smartticket.vo.SourceDocumentVO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +29,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -42,6 +46,8 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper, SourceDocument> implements ISourceDocumentService {
+
+    private static final int MAX_BATCH_INGEST_SIZE = 100;
 
     @Resource
     private EmbeddingStoreIngestorUtils ingestorUtils;
@@ -59,8 +65,50 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     private DocumentIngestJobService documentIngestJobService;
 
     @Override
-    public DocumentIngestJobVO ingest(Integer documentId) {
+    public DocumentIngestJobVO ingest(Long documentId) {
         return documentIngestJobService.submit(documentId);
+    }
+
+    @Override
+    public DocumentBatchIngestResultVO ingestBatch(List<Long> documentIds) {
+        if (documentIds == null || documentIds.isEmpty()) {
+            throw new BusinessException("请至少选择一个文档");
+        }
+
+        List<Long> distinctDocumentIds = new ArrayList<>(new LinkedHashSet<>(documentIds));
+        if (distinctDocumentIds.size() > MAX_BATCH_INGEST_SIZE) {
+            throw new BusinessException("单次最多提交100个文档");
+        }
+        if (distinctDocumentIds.stream().anyMatch(Objects::isNull)) {
+            throw new BusinessException("文档ID不合法");
+        }
+
+        List<DocumentBatchIngestItemVO> results = new ArrayList<>(distinctDocumentIds.size());
+        int submittedCount = 0;
+        for (Long documentId : distinctDocumentIds) {
+            try {
+                DocumentIngestJobVO job = documentIngestJobService.submit(documentId);
+                results.add(DocumentBatchIngestItemVO.builder()
+                        .documentId(documentId)
+                        .success(true)
+                        .job(job)
+                        .build());
+                submittedCount++;
+            } catch (BusinessException e) {
+                results.add(DocumentBatchIngestItemVO.builder()
+                        .documentId(documentId)
+                        .success(false)
+                        .message(e.getMessage())
+                        .build());
+            }
+        }
+
+        return DocumentBatchIngestResultVO.builder()
+                .requestedCount(distinctDocumentIds.size())
+                .submittedCount(submittedCount)
+                .failedCount(distinctDocumentIds.size() - submittedCount)
+                .results(results)
+                .build();
     }
 
     @Override
@@ -102,7 +150,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     }
 
     @Override
-    public void delete(Integer documentId) {
+    public void delete(Long documentId) {
         SourceDocument document = sourceDocumentMapper.selectById(documentId);
         if (document == null) {
             throw new BusinessException("源文档不存在");
@@ -111,7 +159,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
         if (activeJob != null) {
             throw new BusinessException("文档正在处理中，无法删除");
         }
-        ragEvalDatasetService.markCasesReviewNeededBySourceDocument(Long.valueOf(documentId));
+        ragEvalDatasetService.markCasesReviewNeededBySourceDocument(documentId);
         ingestorUtils.deleteEmbeddings(documentId);
         sourceDocumentMapper.deleteById(documentId);
     }
@@ -122,7 +170,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     }
 
     @Override
-    public DocumentIngestJobVO getActiveIngestJob(Integer documentId) {
+    public DocumentIngestJobVO getActiveIngestJob(Long documentId) {
         return documentIngestJobService.getActiveJob(documentId);
     }
 

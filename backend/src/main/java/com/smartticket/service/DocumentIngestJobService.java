@@ -79,7 +79,7 @@ public class DocumentIngestJobService {
     private final Condition workAvailable = workLock.newCondition();
 
     @Transactional(rollbackFor = Exception.class)
-    public DocumentIngestJobVO submit(Integer documentId) {
+    public DocumentIngestJobVO submit(Long documentId) {
         SourceDocument document = requireIngestibleDocument(documentId);
         DocumentIngestJob activeJob = jobMapper.selectActiveByDocumentId(document.getId());
         if (activeJob != null) {
@@ -123,7 +123,7 @@ public class DocumentIngestJobService {
         return toVO(job);
     }
 
-    public DocumentIngestJobVO getActiveJob(Integer documentId) {
+    public DocumentIngestJobVO getActiveJob(Long documentId) {
         SourceDocument document = requireDocument(documentId);
         DocumentIngestJob job = jobMapper.selectActiveByDocumentId(document.getId());
         return job == null ? null : toVO(job);
@@ -404,7 +404,7 @@ public class DocumentIngestJobService {
 
     private void markEvaluationCasesReviewNeeded(SourceDocument document) {
         try {
-            ragEvalDatasetService.markCasesReviewNeededBySourceDocument(Long.valueOf(document.getId()));
+            ragEvalDatasetService.markCasesReviewNeededBySourceDocument(document.getId());
         } catch (Exception e) {
             log.warn("Failed to mark RAG evaluation cases review-needed, documentId={}", document.getId(), e);
         }
@@ -498,7 +498,7 @@ public class DocumentIngestJobService {
         );
     }
 
-    private void markDocumentIngesting(Integer documentId, DocumentIngestJob job) {
+    private void markDocumentIngesting(Long documentId, DocumentIngestJob job) {
         sourceDocumentMapper.update(
                 new UpdateWrapper<SourceDocument>()
                         .eq("id", documentId)
@@ -510,7 +510,7 @@ public class DocumentIngestJobService {
         );
     }
 
-    private void updateDocumentJobSnapshot(Integer documentId, DocumentIngestJob job) {
+    private void updateDocumentJobSnapshot(Long documentId, DocumentIngestJob job) {
         sourceDocumentMapper.update(
                 new UpdateWrapper<SourceDocument>()
                         .eq("id", documentId)
@@ -523,7 +523,7 @@ public class DocumentIngestJobService {
         );
     }
 
-    private SourceDocument requireIngestibleDocument(Integer documentId) {
+    private SourceDocument requireIngestibleDocument(Long documentId) {
         SourceDocument document = requireDocument(documentId);
         Integer status = document.getStatus();
         if (status == null
@@ -539,7 +539,7 @@ public class DocumentIngestJobService {
         return document;
     }
 
-    private SourceDocument requireDocument(Integer documentId) {
+    private SourceDocument requireDocument(Long documentId) {
         if (documentId == null) {
             throw new BusinessException("文档ID不能为空");
         }

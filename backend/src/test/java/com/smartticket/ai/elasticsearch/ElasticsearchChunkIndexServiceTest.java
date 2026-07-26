@@ -34,7 +34,7 @@ class ElasticsearchChunkIndexServiceTest {
                 new ObjectMapper()
         );
 
-        Map<String, Object> request = service.deleteBySourceDocumentRequest(9);
+        Map<String, Object> request = service.deleteBySourceDocumentRequest(9L);
         Map<String, Object> query = map(request.get("query"));
         Map<String, Object> term = map(query.get("term"));
 

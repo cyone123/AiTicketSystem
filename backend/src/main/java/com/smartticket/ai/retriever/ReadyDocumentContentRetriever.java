@@ -30,7 +30,7 @@ public class ReadyDocumentContentRetriever implements ContentRetriever {
         if (sourceDocId == null || sourceDocId.isBlank()) {
             return true;
         }
-        SourceDocument document = sourceDocumentMapper.selectById(Integer.valueOf(sourceDocId));
+        SourceDocument document = sourceDocumentMapper.selectById(Long.valueOf(sourceDocId));
         if (document == null) {
             return false;
         }

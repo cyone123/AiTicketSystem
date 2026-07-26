@@ -21,10 +21,10 @@ class EmbeddingStoreIngestorUtilsTest {
         ReflectionTestUtils.setField(utils, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(utils, "elasticsearchChunkIndexService", chunkIndexService);
 
-        utils.deleteEmbeddings(7);
+        utils.deleteEmbeddings(7L);
 
         verify(embeddingStore).removeAll(any(Filter.class));
-        verify(chunkIndexService).deleteBySourceDocumentId(7);
+        verify(chunkIndexService).deleteBySourceDocumentId(7L);
     }
 
     @Test

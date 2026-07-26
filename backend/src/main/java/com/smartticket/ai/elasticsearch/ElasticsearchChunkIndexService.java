@@ -147,7 +147,7 @@ public class ElasticsearchChunkIndexService {
         return parseHits(response);
     }
 
-    public void deleteBySourceDocumentId(Integer documentId) {
+    public void deleteBySourceDocumentId(Long documentId) {
         if (!properties.isEnabled() || documentId == null) {
             return;
         }
@@ -203,7 +203,7 @@ public class ElasticsearchChunkIndexService {
         return Map.of("mappings", Map.of("properties", propertiesMapping));
     }
 
-    Map<String, Object> deleteBySourceDocumentRequest(Integer documentId) {
+    Map<String, Object> deleteBySourceDocumentRequest(Long documentId) {
         return Map.of(
                 "query", Map.of("term", Map.of("source_doc_id", documentId.toString()))
         );
