@@ -85,6 +85,15 @@
       </el-col>
     </el-row>
 
+    <el-row :gutter="20" class="chart-section">
+      <el-col :span="24">
+        <el-card shadow="always">
+          <h3>⏱️ 主对话响应延迟趋势 (近 10 天，单位 ms)</h3>
+          <div id="latency-chart-placeholder" class="chart-placeholder"></div>
+        </el-card>
+      </el-col>
+    </el-row>
+
   </div>
 </template>
 
@@ -130,8 +139,9 @@ async function poll(){
   try {
     await getStatistics()
     initTokenChart()
+    initLatencyChart()
   } catch (error) {
-    
+
   } finally {
     timer = setTimeout(poll, 10000)
   }
@@ -146,7 +156,13 @@ onMounted(() => {
   poll()
 
 })
-onUnmounted(() => clearTimeout(timer))
+onUnmounted(() => {
+  clearTimeout(timer)
+  tokenChart?.dispose()
+  latencyChart?.dispose()
+  tokenChart = null
+  latencyChart = null
+})
 
 // ----------------------------------------------------
 // 模拟统计数据 (需要对接后端 API 实时获取)
@@ -161,7 +177,15 @@ const stats = ref({
     notHelpful: 0
   },
   // 模拟图表数据点
-  tokenChartData: {dateList: [], usageList: []}
+  tokenChartData: {dateList: [], usageList: []},
+  latencyChartData: {
+    dateList: [],
+    avgTtftMsList: [],
+    p95TtftMsList: [],
+    avgTotalMsList: [],
+    p95TotalMsList: [],
+    sampleCountList: []
+  }
 });
 
 // ----------------------------------------------------
@@ -176,9 +200,17 @@ const formatNumber = (num) => {
 // ⚠️ 实际项目中，在这里调用后端 API 获取数据，并在 mounted 或 onMounted 中初始化图表
 // ----------------------------------------------------
 
+// 轮询每 10s 重绘一次，实例必须复用，否则每次 init 都会在同一个 DOM 上叠一个新实例
+let tokenChart = null;
+let latencyChart = null;
+
 const initTokenChart = () => {
   const chartDom = document.getElementById('token-chart-placeholder');
-  const myChart = echarts.init(chartDom);
+  if (!chartDom) return;
+  if (!tokenChart || tokenChart.isDisposed()) {
+    tokenChart = echarts.init(chartDom);
+  }
+  const myChart = tokenChart;
   var option = {
     xAxis: {
       type: 'category',
@@ -196,6 +228,37 @@ const initTokenChart = () => {
     ]
   };
   myChart.setOption(option);
+};
+
+const initLatencyChart = () => {
+  const chartDom = document.getElementById('latency-chart-placeholder');
+  if (!chartDom) return;
+  if (!latencyChart || latencyChart.isDisposed()) {
+    latencyChart = echarts.init(chartDom);
+  }
+  const latency = stats.value.latencyChartData || {};
+  const series = [
+    { name: '首token延迟 均值', data: latency.avgTtftMsList },
+    { name: '首token延迟 P95', data: latency.p95TtftMsList },
+    { name: '总耗时 均值', data: latency.avgTotalMsList },
+    { name: '总耗时 P95', data: latency.p95TotalMsList }
+  ].map(item => ({
+    name: item.name,
+    // 后端对无样本的日期返回 null，connectNulls 保持折线连续
+    data: item.data || [],
+    type: 'line',
+    smooth: true,
+    connectNulls: true
+  }));
+
+  latencyChart.setOption({
+    tooltip: { trigger: 'axis', valueFormatter: value => (value == null ? '无样本' : `${value} ms`) },
+    legend: { data: series.map(item => item.name) },
+    grid: { left: 60, right: 30, top: 50, bottom: 40 },
+    xAxis: { type: 'category', data: latency.dateList || [] },
+    yAxis: { type: 'value', axisLabel: { formatter: '{value} ms' } },
+    series
+  });
 };
 
 </script>

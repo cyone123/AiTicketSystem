@@ -47,6 +47,20 @@ export const disableEvalCaseAPI = (caseId) => {
   })
 }
 
+export const listEvalDocumentsAPI = () => {
+  return request({
+    url: 'rag-evaluation/documents',
+    method: 'GET'
+  })
+}
+
+export const listEvalDocumentChunksAPI = (documentId) => {
+  return request({
+    url: `rag-evaluation/documents/${documentId}/chunks`,
+    method: 'GET'
+  })
+}
+
 export const promoteTraceAPI = (data) => {
   return request({
     url: 'rag-evaluation/cases/promote-trace',

@@ -25,6 +25,8 @@ public class RagEvaluationController {
     @Resource
     private RagEvalDatasetServiceImpl datasetService;
     @Resource
+    private RagEvalChunkBrowseService chunkBrowseService;
+    @Resource
     private RagEvalRunServiceImpl runService;
     @Resource
     private RagTraceServiceImpl traceService;
@@ -76,6 +78,20 @@ public class RagEvaluationController {
         accessService.requireAdmin();
         datasetService.disableCase(caseId);
         return Result.success();
+    }
+
+    @Operation(summary = "列出可选择的知识库文档")
+    @GetMapping("/documents")
+    public Result<List<RagEvalDocumentOptionVO>> listDocuments() {
+        accessService.requireAdmin();
+        return Result.success(chunkBrowseService.listDocuments());
+    }
+
+    @Operation(summary = "列出文档当前版本的Chunk")
+    @GetMapping("/documents/{documentId}/chunks")
+    public Result<List<RagEvalChunkOptionVO>> listDocumentChunks(@PathVariable Long documentId) {
+        accessService.requireAdmin();
+        return Result.success(chunkBrowseService.listChunks(documentId));
     }
 
     @Operation(summary = "从Trace提升为评估样例草稿")

@@ -146,8 +146,49 @@
             <el-option v-for="route in routes" :key="route" :label="route" :value="route" />
           </el-select>
         </el-form-item>
-        <el-form-item label="期望文档ID"><el-input v-model="caseForm.expectedSourceDocIds" placeholder='例如 ["1"]' /></el-form-item>
-        <el-form-item label="期望Chunk"><el-input v-model="caseForm.expectedChunkIds" placeholder='例如 ["1:0"]' /></el-form-item>
+        <el-form-item label="期望文档">
+          <el-select
+            v-model="caseDocIds"
+            multiple
+            filterable
+            placeholder="选择知识库文档"
+            style="width: 100%"
+            @change="onCaseDocsChange"
+          >
+            <el-option
+              v-for="doc in evalDocuments"
+              :key="doc.id"
+              :label="`#${doc.id} ${doc.title}`"
+              :value="String(doc.id)"
+              :disabled="!doc.ready"
+            >
+              <span>#{{ doc.id }} {{ doc.title }}</span>
+              <el-tag v-if="!doc.ready" size="small" type="info" style="margin-left: 8px">未入库</el-tag>
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="期望Chunk">
+          <el-select
+            v-model="caseChunkIds"
+            multiple
+            filterable
+            :loading="chunkLoading"
+            :placeholder="caseDocIds.length ? '选择期望命中的Chunk' : '请先选择期望文档'"
+            :disabled="!caseDocIds.length"
+            style="width: 100%"
+          >
+            <el-option-group v-for="group in chunkOptionGroups" :key="group.docId" :label="group.label">
+              <el-option
+                v-for="chunk in group.chunks"
+                :key="chunk.chunkId"
+                :label="chunk.chunkId"
+                :value="chunk.chunkId"
+              >
+                <span class="chunk-option">{{ chunk.chunkId }}｜{{ chunk.textPreview }}</span>
+              </el-option>
+            </el-option-group>
+          </el-select>
+        </el-form-item>
         <el-form-item label="分类"><el-input v-model="caseForm.category" /></el-form-item>
         <el-form-item label="难度"><el-input v-model="caseForm.difficulty" /></el-form-item>
         <el-form-item label="标签"><el-input v-model="caseForm.tags" /></el-form-item>
@@ -262,7 +303,9 @@ import {
   compareEvalRunsAPI,
   pageRagTracesAPI,
   getRagTraceAPI,
-  promoteTraceAPI
+  promoteTraceAPI,
+  listEvalDocumentsAPI,
+  listEvalDocumentChunksAPI
 } from '@/apis/ragEvaluation'
 
 const activeTab = ref('datasets')
@@ -294,6 +337,13 @@ const datasetForm = ref({})
 const caseForm = ref({})
 const runForm = ref({})
 const promoteForm = ref({})
+
+const evalDocuments = ref([])
+const caseDocIds = ref([])
+const caseChunkIds = ref([])
+const chunkOptionGroups = ref([])
+const chunkLoading = ref(false)
+const chunkCache = new Map()
 
 onMounted(() => {
   loadDatasets()
@@ -346,18 +396,75 @@ const saveDataset = async () => {
   loadDatasets()
 }
 
-const openCaseDialog = (row) => {
+const parseJsonArray = (value) => {
+  if (Array.isArray(value)) return value.map(String)
+  if (!value) return []
+  try {
+    const parsed = JSON.parse(value)
+    return Array.isArray(parsed) ? parsed.map(String) : []
+  } catch {
+    return []
+  }
+}
+
+const chunkDocId = (chunkId) => String(chunkId).split(':')[0]
+
+const loadEvalDocuments = async () => {
+  if (evalDocuments.value.length) return
+  const res = await listEvalDocumentsAPI()
+  evalDocuments.value = res.data || []
+}
+
+const documentLabel = (docId) => {
+  const doc = evalDocuments.value.find((item) => String(item.id) === String(docId))
+  return doc ? `#${doc.id} ${doc.title}` : `#${docId}`
+}
+
+const loadChunkGroups = async () => {
+  chunkLoading.value = true
+  try {
+    const groups = []
+    for (const docId of caseDocIds.value) {
+      if (!chunkCache.has(docId)) {
+        try {
+          const res = await listEvalDocumentChunksAPI(docId)
+          chunkCache.set(docId, res.data || [])
+        } catch {
+          chunkCache.set(docId, [])
+        }
+      }
+      groups.push({ docId, label: documentLabel(docId), chunks: chunkCache.get(docId) })
+    }
+    chunkOptionGroups.value = groups
+  } finally {
+    chunkLoading.value = false
+  }
+}
+
+const onCaseDocsChange = async () => {
+  const selectedDocs = new Set(caseDocIds.value.map(String))
+  caseChunkIds.value = caseChunkIds.value.filter((chunkId) => selectedDocs.has(chunkDocId(chunkId)))
+  await loadChunkGroups()
+}
+
+const openCaseDialog = async (row) => {
   caseForm.value = row ? { ...row } : {
     datasetId: selectedDataset.value.id,
     expectedRoute: 'LOCAL_KB',
-    expectedSourceDocIds: '[]',
-    expectedChunkIds: '[]',
     enabled: true
   }
+  caseChunkIds.value = parseJsonArray(caseForm.value.expectedChunkIds)
+  const docIds = new Set(parseJsonArray(caseForm.value.expectedSourceDocIds))
+  caseChunkIds.value.forEach((chunkId) => docIds.add(chunkDocId(chunkId)))
+  caseDocIds.value = [...docIds]
   caseDialogVisible.value = true
+  await loadEvalDocuments()
+  await loadChunkGroups()
 }
 
 const saveCase = async () => {
+  caseForm.value.expectedSourceDocIds = JSON.stringify(caseDocIds.value)
+  caseForm.value.expectedChunkIds = JSON.stringify(caseChunkIds.value)
   await saveEvalCaseAPI(caseForm.value)
   caseDialogVisible.value = false
   ElMessage.success('样例已保存')
@@ -519,5 +626,14 @@ const judgeStatus = (row) => {
 
 .result-detail {
   padding: 12px 0;
+}
+
+.chunk-option {
+  display: inline-block;
+  max-width: 560px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 </style>

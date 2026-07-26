@@ -71,6 +71,7 @@ The pipeline lives in `backend/.../ai/`. `AiChatController` exposes `GET /chat` 
 - Apply `backend/src/main/resources/sql/rag-evaluation-system.sql` (datasets/cases/runs/results + trace tables); `rag-evaluation-seed.sql` is optional.
 
 ### Realtime statistics
+- `ModelCallLogServiceImpl.getStatistics()` also returns `latencyChartData` — daily avg/P95 of `ttft_ms` and `total_duration_ms` for the last 10 days from `ModelCallLogMapper.selectDailyLatencyStats` (**one** grouped query; P95 via `percent_rank()` since MySQL 8 has no percentile aggregate). Days with no samples come back as `null` (charted as a gap, not 0). Rendered by `StatisticsDashboard.vue`, which polls every 10s — reuse the cached ECharts instances there, don't re-`init` per poll.
 - `WebSocketConfig` registers a raw `/ws` handler (`ChatHandler`); `WebSocketSessionManger` tracks sessions, `WebSocketTask.sendStatistics()` broadcasts dashboard stats (`@Scheduled` cron currently commented out).
 
 ### Backend package conventions

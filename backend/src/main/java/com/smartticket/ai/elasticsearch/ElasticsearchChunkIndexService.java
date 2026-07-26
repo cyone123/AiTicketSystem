@@ -147,6 +147,32 @@ public class ElasticsearchChunkIndexService {
         return parseHits(response);
     }
 
+    public List<ElasticsearchChunkDocument> listBySourceDocument(Long documentId, String ingestVersion, int maxResults) {
+        if (!properties.isEnabled() || documentId == null || maxResults <= 0) {
+            return List.of();
+        }
+        ensureIndex();
+        List<Map<String, Object>> filters = new ArrayList<>();
+        filters.add(Map.of("term", Map.of("source_doc_id", documentId.toString())));
+        if (StringUtils.hasText(ingestVersion)) {
+            filters.add(Map.of("term", Map.of("ingest_version", ingestVersion)));
+        }
+        Map<String, Object> request = Map.of(
+                "size", maxResults,
+                "query", Map.of("bool", Map.of("filter", filters))
+        );
+
+        Map<String, Object> response = restClient.post()
+                .uri("/{index}/_search", properties.getIndexName())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {
+                });
+
+        return parseHits(response);
+    }
+
     public void deleteBySourceDocumentId(Long documentId) {
         if (!properties.isEnabled() || documentId == null) {
             return;

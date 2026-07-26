@@ -75,7 +75,7 @@ Do not store real API keys, database passwords, or judge-model credentials in so
 
 1. Open `RAG评估` in the admin dashboard.
 2. Create or select a dataset.
-3. Add golden cases with expected route, expected answer, and expected evidence.
+3. Add golden cases with expected route, expected answer, and expected evidence. The case editor lists knowledge-base documents (`GET /rag-evaluation/documents`) and, per selected document, its ready-version chunks with text previews (`GET /rag-evaluation/documents/{id}/chunks`) so `expectedSourceDocIds` / `expectedChunkIds` are picked instead of typed.
 4. Create an evaluation run with model id and config snapshots.
 5. Start the Python worker. The worker automatically claims pending runs and computes RAGAS metrics.
 6. Inspect aggregate metrics and failed cases.
