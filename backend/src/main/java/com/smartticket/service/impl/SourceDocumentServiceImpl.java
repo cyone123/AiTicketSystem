@@ -12,6 +12,7 @@ import com.smartticket.mapper.DocumentIngestJobMapper;
 import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.FileProperties;
 import com.smartticket.result.PageResult;
+import com.smartticket.service.DocumentIngestBatchMetricsService;
 import com.smartticket.service.DocumentIngestJobService;
 import com.smartticket.service.ISourceDocumentService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -63,6 +64,8 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     private RagEvalDatasetServiceImpl ragEvalDatasetService;
     @Resource
     private DocumentIngestJobService documentIngestJobService;
+    @Resource
+    private DocumentIngestBatchMetricsService documentIngestBatchMetricsService;
 
     @Override
     public DocumentIngestJobVO ingest(Long documentId) {
@@ -83,8 +86,9 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
             throw new BusinessException("文档ID不合法");
         }
 
+        LocalDateTime submittedAt = LocalDateTime.now();
         List<DocumentBatchIngestItemVO> results = new ArrayList<>(distinctDocumentIds.size());
-        int submittedCount = 0;
+        List<Long> submittedJobIds = new ArrayList<>(distinctDocumentIds.size());
         for (Long documentId : distinctDocumentIds) {
             try {
                 DocumentIngestJobVO job = documentIngestJobService.submit(documentId);
@@ -93,7 +97,9 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
                         .success(true)
                         .job(job)
                         .build());
-                submittedCount++;
+                if (job != null && job.getId() != null) {
+                    submittedJobIds.add(job.getId());
+                }
             } catch (BusinessException e) {
                 results.add(DocumentBatchIngestItemVO.builder()
                         .documentId(documentId)
@@ -103,10 +109,18 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
             }
         }
 
+        // 任务是异步执行的，这里只登记批次；真实耗时指标由批次结算时统一输出
+        String batchId = documentIngestBatchMetricsService.register(
+                distinctDocumentIds.size(),
+                submittedJobIds,
+                submittedAt
+        );
+
         return DocumentBatchIngestResultVO.builder()
+                .batchId(batchId)
                 .requestedCount(distinctDocumentIds.size())
-                .submittedCount(submittedCount)
-                .failedCount(distinctDocumentIds.size() - submittedCount)
+                .submittedCount(submittedJobIds.size())
+                .failedCount(distinctDocumentIds.size() - submittedJobIds.size())
                 .results(results)
                 .build();
     }

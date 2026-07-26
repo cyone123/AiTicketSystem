@@ -13,6 +13,7 @@ import java.util.List;
 @AllArgsConstructor
 public class DocumentBatchIngestResultVO {
 
+    private String batchId;
     private Integer requestedCount;
     private Integer submittedCount;
     private Integer failedCount;

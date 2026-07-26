@@ -24,4 +24,7 @@ public class DocumentIngestionProperties {
     private Integer vectorWriteBatchSize = 8;
     private Integer elasticsearchBulkBatchSize = 100;
     private Integer maxChunkCount = 5000;
+    private Integer batchMetricsPollDelayMs = 5000;
+    private Long batchMetricsTimeoutMs = 7200000L;
+    private Integer batchMetricsMaxTracked = 200;
 }
