@@ -14,9 +14,10 @@ def compute_optional_ragas_metrics(
     evaluation: dict[str, Any],
     config: WorkerConfig,
     runner: RagasRunner | None = None,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], str | None]:
+    """返回 (judge指标, 错误信息)。错误信息不混入指标，由调用方写入结果的 errorMessage。"""
     if not config.enable_ragas:
-        return {}
+        return {}, None
 
     try:
         validate_ragas_config(config)
@@ -28,12 +29,9 @@ def compute_optional_ragas_metrics(
             raise RagEvalConfigError("RAGAS context metrics require finalContexts or retrievedContexts text")
 
         raw = (runner or _run_ragas)(case, evaluation, config, include_context_metrics)
-        return _normalize_scores(raw, include_context_metrics)
+        return _normalize_scores(raw, include_context_metrics), None
     except Exception as exc:
-        return {
-            "ragas_error": 1.0,
-            "ragas_error_message": _safe_error(exc),
-        }
+        return {}, _safe_error(exc)
 
 
 def _run_ragas(case: dict[str, Any], evaluation: dict[str, Any], config: WorkerConfig, include_context_metrics: bool) -> dict[str, Any]:
@@ -121,7 +119,7 @@ def _new_ragas_metric_objects(config: WorkerConfig, include_context_metrics: boo
 
 
 def _normalize_scores(raw: dict[str, Any], include_context_metrics: bool) -> dict[str, Any]:
-    result: dict[str, Any] = {"ragas_error": 0.0}
+    result: dict[str, Any] = {}
 
     faithfulness = _first_score(raw, "faithfulness")
     context_recall = _first_score(raw, "llm_context_recall", "context_recall", "ragas_context_recall")

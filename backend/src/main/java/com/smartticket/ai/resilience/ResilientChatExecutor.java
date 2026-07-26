@@ -1,5 +1,6 @@
 package com.smartticket.ai.resilience;
 
+import com.smartticket.ai.metrics.ChatMetrics;
 import com.smartticket.ai.utils.StreamingReactor;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.StreamingChatModel;
@@ -30,10 +31,11 @@ public class ResilientChatExecutor {
     @Resource
     private RetryRegistry retryRegistry;
 
-    public Flux<String> execute(String modelId, StreamingChatModel model, List<ChatMessage> messages) {
+    public Flux<String> execute(String modelId, StreamingChatModel model, List<ChatMessage> messages,
+                                ChatMetrics metrics) {
         CircuitBreaker circuitBreaker = circuitBreakerRegistry.circuitBreaker("chat-model-" + modelId);
         Retry retry = retryRegistry.retry("chat-model-" + modelId);
-        return StreamingReactor.flex(model, messages)
+        return StreamingReactor.flex(model, messages, modelId, metrics)
                 .transformDeferred(RetryOperator.of(retry))                    // 内层：先重试
                 .transformDeferred(CircuitBreakerOperator.of(circuitBreaker)); // 外层：熔断观测最终结果
     }

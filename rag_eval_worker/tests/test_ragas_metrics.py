@@ -50,8 +50,9 @@ def test_compute_ragas_metrics_success_with_contexts():
             "semantic_similarity": 0.9,
         }
 
-    metrics = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
-    assert metrics["ragas_error"] == 0.0
+    metrics, error = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    assert error is None
+    assert "ragas_error" not in metrics
     assert metrics["faithfulness"] == 0.9
     assert metrics["ragas_context_recall"] == 0.8
     assert metrics["answer_correctness"] == pytest.approx(0.75)
@@ -69,7 +70,8 @@ def test_no_answer_case_skips_context_metrics():
         assert include_context_metrics is False
         return {"factual_correctness": 1.0, "semantic_similarity": 0.8}
 
-    metrics = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    metrics, error = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    assert error is None
     assert "faithfulness" not in metrics
     assert "ragas_context_recall" not in metrics
     assert metrics["answer_correctness"] == pytest.approx(0.95)
@@ -89,7 +91,8 @@ def test_case_ragas_exception_isolated():
     def runner(*_args):
         raise RuntimeError("judge failed with Bearer secret-token")
 
-    metrics = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
-    assert metrics["ragas_error"] == 1.0
-    assert "Bearer" not in metrics["ragas_error_message"]
-    assert "secret-token" not in metrics["ragas_error_message"]
+    metrics, error = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    assert metrics == {}
+    assert error is not None
+    assert "Bearer" not in error
+    assert "secret-token" not in error

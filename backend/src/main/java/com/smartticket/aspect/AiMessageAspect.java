@@ -1,5 +1,6 @@
 package com.smartticket.aspect;
 
+import com.smartticket.ai.metrics.ChatMetricsSnapshot;
 import com.smartticket.entity.MessageFeedback;
 import com.smartticket.entity.ModelCallLog;
 import com.smartticket.service.impl.MessageFeedbackServiceImpl;
@@ -36,15 +37,15 @@ public class AiMessageAspect {
     @Resource
     private ModelCallLogServiceImpl modelCallLogService;
 
-    @AfterReturning(value = "execution(* com.smartticket.aspect.pointcut.AiMessagePointcut.aiStreamDone(..)) && args(memoryId, aiMessage, tokenUsage)", argNames = "memoryId, aiMessage, tokenUsage")
-    public void before(String memoryId, String aiMessage, Long tokenUsage){
+    @AfterReturning(value = "execution(* com.smartticket.aspect.pointcut.AiMessagePointcut.aiStreamDone(..)) && args(memoryId, aiMessage, tokenUsage, metrics)", argNames = "memoryId, aiMessage, tokenUsage, metrics")
+    public void before(String memoryId, String aiMessage, Long tokenUsage, ChatMetricsSnapshot metrics){
         String sessionId = memoryId.substring(memoryId.indexOf(":") + 1);
         Long userId = Long.valueOf(memoryId.substring(0, memoryId.indexOf(":")));
         //将ai消息加入chatMemory上下文
         ChatMemory chatMemory = chatMemoryProvider.get(memoryId);
         chatMemory.add(AiMessage.from(aiMessage));
         //将模型调用日志存到数据库
-        saveToModelCallLog(userId, sessionId, tokenUsage);
+        saveToModelCallLog(userId, sessionId, tokenUsage, metrics.ttftMs(), metrics.totalMs());
         //将消息反馈信息预存到数据库
         saveToMessageFeedback(userId, sessionId, aiMessage);
     }
@@ -57,12 +58,15 @@ public class AiMessageAspect {
     }
 
     @Async("aiMessagePersistExecutor")
-    public void saveToModelCallLog(Long userId, String sessionId, Long tokenUsage){
+    public void saveToModelCallLog(Long userId, String sessionId, Long tokenUsage,
+                                   Long ttftMs, Long totalDurationMs){
         stringRedisTemplate.opsForValue().increment("tokenUsage:totalTokenCount", tokenUsage);
         ModelCallLog modelCallLog = ModelCallLog.builder()
                 .userId(userId)
                 .sessionId(Long.valueOf(sessionId))
                 .totalTokenUsage(tokenUsage)
+                .ttftMs(ttftMs)
+                .totalDurationMs(totalDurationMs)
                 .lastConversationTime(LocalDateTime.now())
                 .build();
         modelCallLogService.save(modelCallLog);

@@ -21,6 +21,18 @@ def test_retrieval_metrics_find_expected_chunk():
     assert metrics["context_recall"] == 1.0
 
 
+def test_retrieval_metrics_omitted_without_ground_truth():
+    assert compute_retrieval_metrics([], ["1:0"], ["1:0"]) == {}
+
+
+def test_case_metrics_flag_missing_ground_truth():
+    result = compute_case_metrics({}, {"retrievedChunkIds": '["1:0"]', "finalChunkIds": '["1:0"]'})
+    assert result.metrics["retrieval_ground_truth_missing"] is True
+    assert result.metrics["route_ground_truth_missing"] is True
+    assert "hit_at_k" not in result.metrics
+    assert "route_accuracy" not in result.metrics
+
+
 def test_case_metrics_route_failure_fails_gate():
     case = {"expectedChunkIds": '["1:0"]', "expectedRoute": "LOCAL_KB"}
     evaluation = {"retrievedChunkIds": '["1:0"]', "finalChunkIds": '["1:0"]', "routeDecision": "NO_ANSWER"}
@@ -61,8 +73,15 @@ def test_route_aware_pass_uses_judge_metrics_when_present():
         "faithfulness": 0.8,
         "answer_correctness": 0.9,
         "ragas_context_recall": 0.85,
-        "ragas_error": 0.0,
     }
     assert route_aware_pass(case, metrics, {"faithfulness": 0.75, "answer_correctness": 0.7, "ragas_context_recall": 0.7})
-    metrics["ragas_error"] = 1.0
-    assert not route_aware_pass(case, metrics, {})
+    metrics["faithfulness"] = 0.2
+    assert not route_aware_pass(case, metrics, {"faithfulness": 0.75})
+
+
+def test_route_aware_pass_only_gates_present_metrics():
+    case = {}
+    metrics = {"retrieval_ground_truth_missing": True, "route_ground_truth_missing": True, "latency_ms": 100.0}
+    assert route_aware_pass(case, metrics, {"hit_at_k": 0.8, "route_accuracy": 0.9})
+    metrics["hit_at_k"] = 0.0
+    assert not route_aware_pass(case, metrics, {"hit_at_k": 0.8})

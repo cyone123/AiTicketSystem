@@ -62,8 +62,10 @@ The worker publishes:
 - `factual_correctness`
 - `answer_similarity`
 - `answer_correctness`
-- `ragas_error`
-- `ragas_error_message` when a single case judge call fails
+
+When a single case judge call fails, the case keeps its rule-based metrics, `passFlag` is forced to `false`, and the failure reason is appended to the result's `errorMessage` with the `RAGAS_ERROR: ` prefix (no fake judge scores are published).
+
+Ground-truth handling: if a case has no `expectedChunkIds`, the retrieval metrics (`hit_at_k`, `recall_at_k`, `mrr`, `ndcg`, `context_precision`, `context_recall`) are omitted and the case metrics carry `retrieval_ground_truth_missing: true`; likewise a missing `expectedRoute` omits `route_accuracy` and sets `route_ground_truth_missing: true`. Missing ground truth never counts as a perfect score, and the run aggregate reports `*_ground_truth_missing_count` so incomplete datasets are visible.
 
 `answer_correctness` is calculated as `0.75 * factual_correctness + 0.25 * answer_similarity` when those component metrics are available. `NO_ANSWER` cases skip context judge metrics and only judge whether the answer correctly refuses or explains missing knowledge.
 

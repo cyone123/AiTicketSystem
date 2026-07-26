@@ -1,5 +1,6 @@
 package com.smartticket.ai.service.impl;
 
+import com.smartticket.ai.metrics.ChatMetrics;
 import com.smartticket.ai.resilience.ResilientChatExecutor;
 import com.smartticket.ai.service.MainAiService;
 import com.smartticket.ai.trace.RagTraceCollector;
@@ -54,19 +55,38 @@ public class MainAiServiceImpl implements MainAiService {
         long startedAt = System.currentTimeMillis();
         RagTraceCollector traceCollector = RagTraceContext.start();
         initializeTrace(memoryId, userMessage, modelId, traceCollector, RagEvaluationConstants.TRACE_ONLINE);
-        StreamingChatModel model = aiModelFactory.getModel(modelId);
+        ChatMetrics metrics = ChatMetrics.forOnlineChat(traceCollector.getRequestId(),
+                traceCollector.getUserId(), traceCollector.getSessionId(), modelId);
 
-        //从chatMemory获取上下文消息
-        List<ChatMessage> messages = getAndAddChatMessages(memoryId, userMessage, systemPrompt);
-        traceCollector.setMessageIndex(currentAiMessageIndex(messages));
-
-        UserMessage inputMessage = UserMessage.from(TextContent.from(userMessage));
-        //获取检索增强的消息
+        List<ChatMessage> messages;
         ChatMessage augmentMessage;
+        StreamingChatModel model;
         try {
-            augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages, retrievalAugmentor);
-        } finally {
-            RagTraceContext.clear();
+            model = aiModelFactory.getModel(modelId);
+
+            //从chatMemory获取上下文消息
+            long memoryLoadStartedAt = System.nanoTime();
+            try {
+                messages = getAndAddChatMessages(memoryId, userMessage, systemPrompt);
+            } finally {
+                metrics.recordMemoryLoad(System.nanoTime() - memoryLoadStartedAt);
+            }
+            traceCollector.setMessageIndex(currentAiMessageIndex(messages));
+
+            UserMessage inputMessage = UserMessage.from(TextContent.from(userMessage));
+            //获取检索增强的消息
+            long retrievalStartedAt = System.nanoTime();
+            try {
+                augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages, retrievalAugmentor);
+            } finally {
+                metrics.recordRetrieval(System.nanoTime() - retrievalStartedAt);
+                RagTraceContext.clear();
+            }
+        } catch (RuntimeException e) {
+            // 流还没建立就失败（模型不存在 / 记忆或检索异常），同样输出一行指标日志便于定位
+            metrics.fail(e);
+            metrics.logSummary();
+            throw e;
         }
 
         messages.add(augmentMessage);
@@ -76,7 +96,7 @@ public class MainAiServiceImpl implements MainAiService {
         /* 拼完整文本（给落库用）*/
         StringBuilder aiMessage = new StringBuilder();
 
-        Flux<String> flux = streamWithFallback(modelId, model, messages, traceCollector);
+        Flux<String> flux = streamWithFallback(modelId, model, messages, traceCollector, metrics);
 
         return flux.doOnNext(chunk -> {
                     if (chunk.startsWith("__TOKEN_USAGE__")) {
@@ -87,17 +107,28 @@ public class MainAiServiceImpl implements MainAiService {
                 })
                 .filter(chunk -> !chunk.startsWith("__TOKEN_USAGE__"))
                 .doOnComplete(() -> {
+                    metrics.finish();
                     traceCollector.setAnswerPreview(aiMessage.toString());
                     traceCollector.setTokenUsage(tokenUsage.get());
                     traceCollector.setLatencyMs(System.currentTimeMillis() - startedAt);
                     ragTracePersistenceService.persistAsync(traceCollector);
-                    aiMessagePointcut.aiStreamDone(memoryId, aiMessage.toString(), tokenUsage.get());
+                    // finish() 已在上面调用，此处快照里的 ttft/总耗时已就绪，随模型调用日志一并落库
+                    aiMessagePointcut.aiStreamDone(memoryId, aiMessage.toString(), tokenUsage.get(),
+                            metrics.snapshot());
+                    metrics.logSummary();
                 })
                 .doOnError(e -> {
+                    metrics.fail(e);
                     traceCollector.setErrorMessage(e.toString());
                     traceCollector.setLatencyMs(System.currentTimeMillis() - startedAt);
                     ragTracePersistenceService.persistAsync(traceCollector);
                     log.error("流式传输最终失败: memoryId={}", memoryId, e);
+                    metrics.logSummary();
+                })
+                .doOnCancel(() -> {
+                    // 前端提前关闭流：既不会走 complete 也不会走 error，单独补一行指标
+                    metrics.cancel();
+                    metrics.logSummary();
                 });
     }
 
@@ -108,8 +139,8 @@ public class MainAiServiceImpl implements MainAiService {
      * 两种情况不降级：1) 请求的本就是默认模型；2) 流已开始输出（降级会导致内容重复）。
      */
     private Flux<String> streamWithFallback(String modelId, StreamingChatModel primary, List<ChatMessage> messages,
-                                            RagTraceCollector traceCollector) {
-        Flux<String> primaryFlux = resilientChatExecutor.execute(modelId, primary, messages);
+                                            RagTraceCollector traceCollector, ChatMetrics metrics) {
+        Flux<String> primaryFlux = resilientChatExecutor.execute(modelId, primary, messages, metrics);
         if (DEFAULT_MODEL_ID.equals(modelId)) {
             return primaryFlux;
         }
@@ -120,7 +151,7 @@ public class MainAiServiceImpl implements MainAiService {
             log.warn("模型[{}]调用失败，自动降级到默认模型，原因={}", modelId, e.toString());
             traceCollector.setFallbackModelId(DEFAULT_MODEL_ID);
             StreamingChatModel fallback = aiModelFactory.getModel(DEFAULT_MODEL_ID);
-            return resilientChatExecutor.execute(DEFAULT_MODEL_ID, fallback, messages);
+            return resilientChatExecutor.execute(DEFAULT_MODEL_ID, fallback, messages, metrics);
         });
     }
 
@@ -153,6 +184,8 @@ public class MainAiServiceImpl implements MainAiService {
         RagTraceCollector traceCollector = RagTraceContext.start();
         initializeTrace(memoryId, question, modelId, traceCollector, RagEvaluationConstants.TRACE_EVALUATION);
         traceCollector.setMessageIndex(0);
+        ChatMetrics metrics = ChatMetrics.forEvaluation(traceCollector.getRequestId(),
+                traceCollector.getUserId(), traceCollector.getSessionId(), modelId);
 
         AtomicLong tokenUsage = new AtomicLong(-1);
         StringBuilder answer = new StringBuilder();
@@ -163,11 +196,17 @@ public class MainAiServiceImpl implements MainAiService {
             messages.add(SystemMessage.from(systemPrompt));
             UserMessage inputMessage = UserMessage.from(TextContent.from(question));
             messages.add(inputMessage);
-            ChatMessage augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages, retrievalAugmentor);
+            long retrievalStartedAt = System.nanoTime();
+            ChatMessage augmentMessage;
+            try {
+                augmentMessage = getRetrieverAugmentMessage(memoryId, inputMessage, messages, retrievalAugmentor);
+            } finally {
+                metrics.recordRetrieval(System.nanoTime() - retrievalStartedAt);
+            }
             messages.add(augmentMessage);
             RagTraceContext.clear();
 
-            streamWithFallback(modelId, model, messages, traceCollector)
+            streamWithFallback(modelId, model, messages, traceCollector, metrics)
                     .doOnNext(chunk -> {
                         if (chunk.startsWith("__TOKEN_USAGE__")) {
                             tokenUsage.set(Long.parseLong(chunk.substring(15)));
@@ -177,17 +216,21 @@ public class MainAiServiceImpl implements MainAiService {
                     })
                     .blockLast();
 
+            metrics.finish();
             traceCollector.setAnswerPreview(answer.toString());
             traceCollector.setTokenUsage(tokenUsage.get());
             traceCollector.setLatencyMs(System.currentTimeMillis() - startedAt);
             Long traceId = ragTracePersistenceService.persistNow(traceCollector).getId();
             return structuredResponse(answer.toString(), traceCollector, traceId, null);
         } catch (Exception e) {
+            metrics.fail(e);
             RagTraceContext.clear();
             traceCollector.setErrorMessage(e.toString());
             traceCollector.setLatencyMs(System.currentTimeMillis() - startedAt);
             Long traceId = ragTracePersistenceService.persistNow(traceCollector).getId();
             return structuredResponse(answer.toString(), traceCollector, traceId, e.toString());
+        } finally {
+            metrics.logSummary();
         }
     }
 

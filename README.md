@@ -64,8 +64,8 @@ AiTicketSystem 面向企业内部服务、校园服务台、IT 支持、知识�
 - Trace 记录路由决策、Vector 命中、BM25 命中、融合结果、最终 chunk、token 用量、延迟和错误信息。
 - 管理端支持将线上 Trace 晋升为评估样例草稿。
 - Python sidecar worker 可领取后端 pending run，逐条执行结构化评估并回传结果。
-- 内置确定性指标：`hit_at_k`、`recall_at_k`、`mrr`、`ndcg`、`context_precision`、`context_recall`、`route_accuracy`、`latency_ms`、`token_usage`。
-- 可选接入 RAGAS，计算 `faithfulness`、`answer_correctness`、`ragas_context_recall` 等 Judge 指标。
+- 内置确定性指标：`hit_at_k`、`recall_at_k`、`mrr`、`ndcg`、`context_precision`、`context_recall`、`route_accuracy`、`latency_ms`、`token_usage`。样例缺少 `expectedChunkIds` / `expectedRoute` 基准时对应指标不产出（不再默认满分），并以 `retrieval_ground_truth_missing` / `route_ground_truth_missing` 标记提示。
+- 可选接入 RAGAS，计算 `faithfulness`、`answer_correctness`、`ragas_context_recall` 等 Judge 指标；Judge 调用失败时不产出伪分数，错误以 `RAGAS_ERROR: ` 前缀写入结果 `errorMessage` 并强制 `passFlag=false`。
 
 ### 管理端能力
 

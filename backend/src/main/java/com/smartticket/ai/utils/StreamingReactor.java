@@ -1,5 +1,6 @@
 package com.smartticket.ai.utils;
 
+import com.smartticket.ai.metrics.ChatMetrics;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -18,23 +19,39 @@ public final class StreamingReactor {
     private StreamingReactor() {
     }
 
-    public static Flux<String> flex(StreamingChatModel model, List<ChatMessage> messages) {
-        return Flux.create(sink -> model.chat(messages, new MyStreamingResponseHandler(sink)));
+    /**
+     * @param modelId 本次调用的模型标识，重试/降级会以新的 attempt 记入指标
+     * @param metrics 本次对话的指标采集器，可为 null（不采集）
+     */
+    public static Flux<String> flex(StreamingChatModel model, List<ChatMessage> messages,
+                                    String modelId, ChatMetrics metrics) {
+        return Flux.create(sink -> {
+            // 每次订阅（含重试重订阅）都是一次真实的模型调用
+            if (metrics != null) {
+                metrics.onModelAttempt(modelId);
+            }
+            model.chat(messages, new MyStreamingResponseHandler(sink, metrics));
+        });
     }
 
     private static class MyStreamingResponseHandler implements StreamingChatResponseHandler {
 
         private final FluxSink<String> sink;
+        private final ChatMetrics metrics;
         /** 是否已向下游输出过 token——决定错误是否可安全重试/降级 */
         private final AtomicBoolean started = new AtomicBoolean(false);
 
-        MyStreamingResponseHandler(FluxSink<String> sink) {
+        MyStreamingResponseHandler(FluxSink<String> sink, ChatMetrics metrics) {
             this.sink = sink;
+            this.metrics = metrics;
         }
 
         @Override
         public void onPartialResponse(String partialResponse) {
             started.set(true);
+            if (metrics != null) {
+                metrics.onPartialResponse(partialResponse == null ? 0 : partialResponse.length());
+            }
             sink.next(partialResponse);
         }
 
@@ -42,6 +59,10 @@ public final class StreamingReactor {
         public void onCompleteResponse(ChatResponse completeResponse) {
             TokenUsage tokenUsage = completeResponse.metadata().tokenUsage();
             if (tokenUsage != null) {
+                if (metrics != null) {
+                    metrics.recordTokenUsage(tokenUsage.inputTokenCount(),
+                            tokenUsage.outputTokenCount(), tokenUsage.totalTokenCount());
+                }
                 sink.next("__TOKEN_USAGE__" + tokenUsage.totalTokenCount());
             }
             sink.complete();

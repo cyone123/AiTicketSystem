@@ -40,10 +40,14 @@ def run_once(client: BackendClient) -> bool:
         for case in cases:
             evaluation = client.evaluate_case(case, model_id)
             metric_result = compute_case_metrics(case, evaluation)
-            optional_metrics = compute_optional_ragas_metrics(case, evaluation, client.config)
+            optional_metrics, ragas_error = compute_optional_ragas_metrics(case, evaluation, client.config)
             metrics = {**metric_result.metrics, **optional_metrics}
-            pass_flag = route_aware_pass(case, metrics, DEFAULT_THRESHOLDS)
+            pass_flag = route_aware_pass(case, metrics, DEFAULT_THRESHOLDS) and ragas_error is None
             metrics_by_case.append(metrics)
+            error_message = evaluation.get("errorMessage")
+            if ragas_error:
+                ragas_note = "RAGAS_ERROR: " + ragas_error
+                error_message = f"{error_message}; {ragas_note}" if error_message else ragas_note
             client.publish_result(
                 {
                     "runId": run_id,
@@ -57,11 +61,15 @@ def run_once(client: BackendClient) -> bool:
                     "routeDecision": evaluation.get("routeDecision"),
                     "retrievedChunkIds": evaluation.get("retrievedChunkIds"),
                     "finalChunkIds": evaluation.get("finalChunkIds"),
-                    "errorMessage": evaluation.get("errorMessage"),
+                    "errorMessage": error_message,
                     "reviewStatus": "PENDING",
                 }
             )
         aggregate = aggregate_metrics(metrics_by_case)
+        for flag in ("retrieval_ground_truth_missing", "route_ground_truth_missing"):
+            missing_count = sum(1 for metric in metrics_by_case if metric.get(flag))
+            if missing_count:
+                aggregate[f"{flag}_count"] = float(missing_count)
         client.complete_run(run_id, aggregate, threshold_result(aggregate, DEFAULT_THRESHOLDS), evaluator_snapshot(client.config))
         LOG.info("Completed run %s", run_id)
         return True

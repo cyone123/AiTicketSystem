@@ -180,7 +180,8 @@
             <el-descriptions :column="1" border class="result-detail">
               <el-descriptions-item label="问题">{{ row.evalCase?.question || '-' }}</el-descriptions-item>
               <el-descriptions-item label="期望答案">{{ row.evalCase?.expectedAnswer || '-' }}</el-descriptions-item>
-              <el-descriptions-item label="Judge错误">{{ metricValue(row, 'ragas_error_message') || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="基准缺失">{{ groundTruthMissing(row) || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="Judge错误">{{ ragasError(row) || '-' }}</el-descriptions-item>
               <el-descriptions-item label="原始指标">{{ row.metrics }}</el-descriptions-item>
             </el-descriptions>
           </template>
@@ -455,10 +456,27 @@ const formatMetric = (row, key) => {
   return Number.isFinite(numeric) ? numeric.toFixed(3) : String(value)
 }
 
+const RAGAS_ERROR_MARK = 'RAGAS_ERROR: '
+
+const ragasError = (row) => {
+  const message = row?.errorMessage || ''
+  const index = message.indexOf(RAGAS_ERROR_MARK)
+  return index >= 0 ? message.slice(index + RAGAS_ERROR_MARK.length) : ''
+}
+
+const groundTruthMissing = (row) => {
+  const metrics = parsedMetrics(row)
+  const parts = []
+  if (metrics.retrieval_ground_truth_missing) parts.push('缺少期望Chunk基准，检索指标未评估')
+  if (metrics.route_ground_truth_missing) parts.push('缺少期望路由基准，路由准确率未评估')
+  return parts.join('；')
+}
+
 const judgeStatus = (row) => {
-  const value = metricValue(row, 'ragas_error')
-  if (value === undefined || value === null || value === '') return { type: 'info', label: '未启用' }
-  return Number(value) > 0 ? { type: 'danger', label: '异常' } : { type: 'success', label: '正常' }
+  if (ragasError(row)) return { type: 'danger', label: '异常' }
+  const metrics = parsedMetrics(row)
+  const hasJudge = ['faithfulness', 'answer_correctness', 'ragas_context_recall'].some((key) => key in metrics)
+  return hasJudge ? { type: 'success', label: '正常' } : { type: 'info', label: '未启用' }
 }
 </script>
 

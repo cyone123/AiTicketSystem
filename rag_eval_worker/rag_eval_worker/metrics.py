@@ -46,14 +46,8 @@ def compute_retrieval_metrics(
     retrieved = [str(item) for item in retrieved_chunk_ids if item]
     final = [str(item) for item in final_chunk_ids if item]
     if not expected:
-        return {
-            "hit_at_k": 1.0,
-            "recall_at_k": 1.0,
-            "mrr": 1.0,
-            "ndcg": 1.0,
-            "context_precision": 1.0,
-            "context_recall": 1.0,
-        }
+        # 没有 expectedChunkIds 基准时不产出检索指标，由调用方标记基准缺失
+        return {}
 
     top_k = retrieved[:k]
     expected_set = set(expected)
@@ -96,11 +90,15 @@ def compute_case_metrics(case: dict[str, Any], evaluation: dict[str, Any], thres
     retrieved_chunks = normalize_chunk_ids(evaluation.get("retrievedChunkIds"))
     final_chunks = normalize_chunk_ids(evaluation.get("finalChunkIds"))
     metrics = compute_retrieval_metrics(expected_chunks, retrieved_chunks, final_chunks)
+    if not expected_chunks:
+        metrics["retrieval_ground_truth_missing"] = True
 
     expected_route = case.get("expectedRoute")
     actual_route = evaluation.get("routeDecision")
-    route_accuracy = 1.0 if not expected_route or expected_route == actual_route else 0.0
-    metrics["route_accuracy"] = route_accuracy
+    if expected_route:
+        metrics["route_accuracy"] = 1.0 if expected_route == actual_route else 0.0
+    else:
+        metrics["route_ground_truth_missing"] = True
     metrics["latency_ms"] = float(evaluation.get("latencyMs") or 0)
     metrics["token_usage"] = float(evaluation.get("tokenUsage") or 0)
 
@@ -110,18 +108,17 @@ def compute_case_metrics(case: dict[str, Any], evaluation: dict[str, Any], thres
 
 def route_aware_pass(case: dict[str, Any], metrics: dict[str, Any], thresholds: dict[str, float] | None = None) -> bool:
     thresholds = thresholds or {}
-    if float(metrics.get("ragas_error", 0.0) or 0.0) > 0.0:
-        return False
-
-    expected_route = case.get("expectedRoute") or "LOCAL_KB"
-    required = ["route_accuracy"]
-    if expected_route == "LOCAL_KB":
-        required.extend(["hit_at_k", "context_recall"])
-        if _has_judge_metrics(metrics):
-            required.extend(["faithfulness", "answer_correctness", "ragas_context_recall"])
-    elif expected_route in {"NO_ANSWER", "TICKET_ESCALATION"}:
-        if _has_judge_metrics(metrics):
-            required.append("answer_correctness")
+    expected_route = case.get("expectedRoute")
+    # 只校验实际产出的指标：缺基准时对应指标不存在，不参与也不豁免其他门槛
+    required = ["route_accuracy"] if expected_route else []
+    route_kind = expected_route or "LOCAL_KB"
+    if route_kind == "LOCAL_KB":
+        candidates = ["hit_at_k", "context_recall", "faithfulness", "answer_correctness", "ragas_context_recall"]
+    elif route_kind in {"NO_ANSWER", "TICKET_ESCALATION"}:
+        candidates = ["answer_correctness"]
+    else:
+        candidates = []
+    required.extend(key for key in candidates if key in metrics)
 
     return all(float(metrics.get(key, -1.0) or 0.0) >= thresholds.get(key, 0.0) for key in required)
 
@@ -150,7 +147,3 @@ def threshold_result(aggregate: dict[str, float], thresholds: dict[str, float]) 
         elif key in aggregate and aggregate.get(key, 0.0) < expected:
             failures.append({"metric": key, "actual": aggregate.get(key), "expected": expected})
     return {"passed": not failures, "failures": failures}
-
-
-def _has_judge_metrics(metrics: dict[str, Any]) -> bool:
-    return any(key in metrics for key in ("faithfulness", "answer_correctness", "ragas_context_recall", "ragas_error"))
