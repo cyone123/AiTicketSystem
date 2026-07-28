@@ -1,10 +1,11 @@
 import request from '@/utils/http'
 
-export const getDocuments = ({ pageSize, currentPage }) => {
+export const getDocuments = ({ knowledgeBaseId, pageSize, currentPage }) => {
   return request({
     url: 'document/list',
     method: 'POST',
     data: {
+      knowledgeBaseId,
       pageSize,
       currentPage
     }

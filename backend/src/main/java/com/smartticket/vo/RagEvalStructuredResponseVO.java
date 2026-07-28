@@ -13,6 +13,7 @@ public class RagEvalStructuredResponseVO {
     private Long traceId;
     private String requestId;
     private String routeDecision;
+    private String selectedKnowledgeBaseIds;
     private String retrievedChunkIds;
     private String finalChunkIds;
     private List<RagEvalContextVO> retrievedContexts;

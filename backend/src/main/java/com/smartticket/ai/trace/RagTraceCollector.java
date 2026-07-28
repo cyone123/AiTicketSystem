@@ -26,6 +26,7 @@ public class RagTraceCollector {
     private String question;
     private String answerPreview;
     private String routeDecision;
+    private List<Long> selectedKnowledgeBaseIds = new ArrayList<>();
     private String transformedQuery;
     private String modelId;
     private String fallbackModelId;
@@ -104,6 +105,10 @@ public class RagTraceCollector {
 
     public String rerankScoresJson() {
         return toJson(rerankScores);
+    }
+
+    public String selectedKnowledgeBaseIdsJson() {
+        return toJson(selectedKnowledgeBaseIds);
     }
 
     public String retrievedChunkIdsJson() {

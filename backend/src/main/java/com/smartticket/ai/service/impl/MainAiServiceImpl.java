@@ -261,6 +261,7 @@ public class MainAiServiceImpl implements MainAiService {
                 .traceId(traceId)
                 .requestId(traceCollector.getRequestId())
                 .routeDecision(traceCollector.getRouteDecision())
+                .selectedKnowledgeBaseIds(traceCollector.selectedKnowledgeBaseIdsJson())
                 .retrievedChunkIds(traceCollector.retrievedChunkIdsJson())
                 .finalChunkIds(traceCollector.finalChunkIdsJson())
                 .retrievedContexts(traceCollector.getRetrievedContexts())

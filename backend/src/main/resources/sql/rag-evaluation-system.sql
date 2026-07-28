@@ -94,6 +94,7 @@ create table if not exists rag_trace (
     question text null,
     answer_preview varchar(1000) null,
     route_decision varchar(32) null,
+    selected_knowledge_base_ids text null comment 'JSON array of routed knowledge base ids',
     transformed_query varchar(1000) null,
     vector_hits text null comment 'JSON array',
     bm25_hits text null comment 'JSON array',

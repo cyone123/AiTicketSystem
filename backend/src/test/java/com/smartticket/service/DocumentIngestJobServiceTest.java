@@ -257,6 +257,7 @@ class DocumentIngestJobServiceTest {
         properties.setLeaseTimeoutSeconds(300);
         properties.setWorkerCount(4);
         RagEvalDatasetServiceImpl ragEvalDatasetService = mock(RagEvalDatasetServiceImpl.class);
+        KnowledgeBaseService knowledgeBaseService = mock(KnowledgeBaseService.class);
         Executor executor = mock(Executor.class);
         ScheduledExecutorService heartbeatExecutor = mock(ScheduledExecutorService.class);
         ScheduledFuture<?> scheduledFuture = mock(ScheduledFuture.class);
@@ -273,6 +274,7 @@ class DocumentIngestJobServiceTest {
         ReflectionTestUtils.setField(service, "ingestorUtils", ingestorUtils);
         ReflectionTestUtils.setField(service, "properties", properties);
         ReflectionTestUtils.setField(service, "ragEvalDatasetService", ragEvalDatasetService);
+        ReflectionTestUtils.setField(service, "knowledgeBaseService", knowledgeBaseService);
         ReflectionTestUtils.setField(service, "transactionTemplate", transactionTemplate);
         ReflectionTestUtils.setField(service, "documentIngestExecutor", executor);
         ReflectionTestUtils.setField(service, "heartbeatExecutor", heartbeatExecutor);

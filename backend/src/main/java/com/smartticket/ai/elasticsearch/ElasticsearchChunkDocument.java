@@ -17,6 +17,7 @@ public class ElasticsearchChunkDocument {
     private String id;
     private String text;
     private String sourceDocId;
+    private String knowledgeBaseId;
     private String title;
     private String storageName;
     private String chunkIndex;
@@ -36,6 +37,8 @@ public class ElasticsearchChunkDocument {
                 .id(documentId(sourceDocId, ingestVersion, chunkIndex))
                 .text(segment.text())
                 .sourceDocId(sourceDocId)
+                .knowledgeBaseId(metadataValue(metadata, "knowledge_base_id",
+                        Objects.toString(sourceDocument.getKnowledgeBaseId(), "")))
                 .title(metadataValue(metadata, "title", Objects.toString(sourceDocument.getTitle(), "")))
                 .storageName(metadataValue(metadata, "storage_name", Objects.toString(sourceDocument.getStorageName(), "")))
                 .chunkIndex(chunkIndex)
@@ -62,6 +65,7 @@ public class ElasticsearchChunkDocument {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("text", text);
         source.put("source_doc_id", sourceDocId);
+        source.put("knowledge_base_id", knowledgeBaseId);
         source.put("title", title);
         source.put("storage_name", storageName);
         source.put("chunk_index", chunkIndex);
@@ -76,6 +80,7 @@ public class ElasticsearchChunkDocument {
     public Metadata toMetadata() {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("source_doc_id", nullToEmpty(sourceDocId));
+        metadata.put("knowledge_base_id", nullToEmpty(knowledgeBaseId));
         metadata.put("title", nullToEmpty(title));
         metadata.put("storage_name", nullToEmpty(storageName));
         metadata.put("chunk_index", nullToEmpty(chunkIndex));

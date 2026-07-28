@@ -51,6 +51,8 @@ public class DocumentIngestJobService {
 
     @Resource
     private SourceDocumentMapper sourceDocumentMapper;
+    @Resource
+    private KnowledgeBaseService knowledgeBaseService;
 
     @Resource
     private EmbeddingStoreIngestorUtils ingestorUtils;
@@ -81,6 +83,7 @@ public class DocumentIngestJobService {
     @Transactional(rollbackFor = Exception.class)
     public DocumentIngestJobVO submit(Long documentId) {
         SourceDocument document = requireIngestibleDocument(documentId);
+        knowledgeBaseService.requireEnabled(document.getKnowledgeBaseId());
         DocumentIngestJob activeJob = jobMapper.selectActiveByDocumentId(document.getId());
         if (activeJob != null) {
             triggerAsync();

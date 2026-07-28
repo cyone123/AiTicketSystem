@@ -25,6 +25,7 @@ class ElasticsearchChunkIndexServiceTest {
         assertEquals("ik_max_word", text.get("analyzer"));
         assertEquals("keyword", map(fields.get("ingest_version")).get("type"));
         assertEquals("keyword", map(fields.get("ingest_job_id")).get("type"));
+        assertEquals("keyword", map(fields.get("knowledge_base_id")).get("type"));
     }
 
     @Test

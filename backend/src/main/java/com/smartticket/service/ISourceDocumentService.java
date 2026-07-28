@@ -26,7 +26,7 @@ public interface ISourceDocumentService extends IService<SourceDocument> {
 
     DocumentBatchIngestResultVO ingestBatch(List<Long> documentIds);
 
-    SourceDocumentVO upload(MultipartFile file) throws IOException;
+    SourceDocumentVO upload(Long knowledgeBaseId, MultipartFile file) throws IOException;
 
     PageResult<SourceDocumentVO> pageQuery(DocumentPageQueryDTO documentPageQueryDTO);
 

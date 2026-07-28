@@ -6,6 +6,7 @@ import com.smartticket.ai.utils.EmbeddingStoreIngestorUtils;
 import com.smartticket.constant.SourceDocumentStatus;
 import com.smartticket.dto.DocumentPageQueryDTO;
 import com.smartticket.entity.SourceDocument;
+import com.smartticket.entity.KnowledgeBase;
 import com.smartticket.exception.BusinessException;
 import com.smartticket.exception.FileIsEmptyException;
 import com.smartticket.mapper.DocumentIngestJobMapper;
@@ -15,6 +16,7 @@ import com.smartticket.result.PageResult;
 import com.smartticket.service.DocumentIngestBatchMetricsService;
 import com.smartticket.service.DocumentIngestJobService;
 import com.smartticket.service.ISourceDocumentService;
+import com.smartticket.service.KnowledgeBaseService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.smartticket.vo.DocumentIngestJobVO;
 import com.smartticket.vo.DocumentBatchIngestItemVO;
@@ -66,6 +68,8 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     private DocumentIngestJobService documentIngestJobService;
     @Resource
     private DocumentIngestBatchMetricsService documentIngestBatchMetricsService;
+    @Resource
+    private KnowledgeBaseService knowledgeBaseService;
 
     @Override
     public DocumentIngestJobVO ingest(Long documentId) {
@@ -126,7 +130,8 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     }
 
     @Override
-    public SourceDocumentVO upload(MultipartFile file) {
+    public SourceDocumentVO upload(Long knowledgeBaseId, MultipartFile file) {
+        knowledgeBaseService.requireEnabled(knowledgeBaseId);
         if (file.isEmpty()) {
             throw new FileIsEmptyException("上传的文件为空");
         }
@@ -139,6 +144,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
             file.transferTo(filePath.toFile());
             log.info("文档上传完成");
             SourceDocument uploadedDocument = new SourceDocument(null, originalFilename, name, LocalDateTime.now(), SourceDocumentStatus.UPLOADED);
+            uploadedDocument.setKnowledgeBaseId(knowledgeBaseId);
             this.save(uploadedDocument);
             return toVO(uploadedDocument);
         } catch (IOException e) {
@@ -148,8 +154,17 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
 
     @Override
     public PageResult<SourceDocumentVO> pageQuery(DocumentPageQueryDTO pageQueryDTO) {
-
-        Page<SourceDocument> pageResult = sourceDocumentMapper.selectPage(Page.of(pageQueryDTO.getCurrentPage(), pageQueryDTO.getPageSize()), Wrappers.emptyWrapper());
+        if (pageQueryDTO == null) {
+            throw new BusinessException("分页参数不能为空");
+        }
+        knowledgeBaseService.requireKnowledgeBase(pageQueryDTO.getKnowledgeBaseId());
+        int currentPage = pageQueryDTO.getCurrentPage() == null ? 1 : pageQueryDTO.getCurrentPage();
+        int pageSize = pageQueryDTO.getPageSize() == null ? 10 : pageQueryDTO.getPageSize();
+        Page<SourceDocument> pageResult = sourceDocumentMapper.selectPage(
+                Page.of(currentPage, pageSize),
+                Wrappers.<SourceDocument>query()
+                        .eq("knowledge_base_id", pageQueryDTO.getKnowledgeBaseId())
+                        .orderByDesc("id"));
         List<SourceDocument> sourceDocuments = pageResult.getRecords();
 
         ArrayList<SourceDocumentVO> sourceDocumentVOS = new ArrayList<>();
@@ -196,9 +211,14 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     }
 
     private SourceDocumentVO toVO(SourceDocument sourceDocument) {
+        KnowledgeBase knowledgeBase = sourceDocument.getKnowledgeBaseId() == null
+                ? null
+                : knowledgeBaseService.getById(sourceDocument.getKnowledgeBaseId());
         return SourceDocumentVO.builder()
                 .id(sourceDocument.getId())
                 .title(sourceDocument.getTitle())
+                .knowledgeBaseId(sourceDocument.getKnowledgeBaseId())
+                .knowledgeBaseName(knowledgeBase == null ? null : knowledgeBase.getName())
                 .createTime(sourceDocument.getCreateTime())
                 .status(sourceDocument.getStatus())
                 .currentIngestJobId(sourceDocument.getCurrentIngestJobId())

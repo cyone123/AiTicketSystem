@@ -55,6 +55,7 @@ public class RagTracePersistenceService {
         trace.setQuestion(truncate(collector.getQuestion(), properties.getTrace().getMaxQuestionChars()));
         trace.setAnswerPreview(truncate(collector.getAnswerPreview(), properties.getTrace().getMaxAnswerPreviewChars()));
         trace.setRouteDecision(collector.getRouteDecision());
+        trace.setSelectedKnowledgeBaseIds(collector.selectedKnowledgeBaseIdsJson());
         trace.setTransformedQuery(truncate(collector.getTransformedQuery(), properties.getTrace().getMaxQueryChars()));
         trace.setVectorHits(collector.vectorHitsJson());
         trace.setBm25Hits(collector.bm25HitsJson());

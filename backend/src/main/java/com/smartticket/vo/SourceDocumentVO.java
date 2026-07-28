@@ -24,6 +24,11 @@ public class SourceDocumentVO implements Serializable {
 
     private String title;
 
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long knowledgeBaseId;
+
+    private String knowledgeBaseName;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
 

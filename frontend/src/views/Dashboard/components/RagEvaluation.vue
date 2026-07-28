@@ -161,11 +161,11 @@
             <el-option
               v-for="doc in evalDocuments"
               :key="doc.id"
-              :label="`#${doc.id} ${doc.title}`"
+              :label="`[${doc.knowledgeBaseName || '未知知识库'}] #${doc.id} ${doc.title}`"
               :value="String(doc.id)"
               :disabled="!doc.ready"
             >
-              <span>#{{ doc.id }} {{ doc.title }}</span>
+              <span>[{{ doc.knowledgeBaseName || '未知知识库' }}] #{{ doc.id }} {{ doc.title }}</span>
               <el-tag v-if="!doc.ready" size="small" type="info" style="margin-left: 8px">未入库</el-tag>
             </el-option>
           </el-select>
@@ -263,6 +263,8 @@
       <el-descriptions v-if="currentTrace" :column="1" border>
         <el-descriptions-item label="问题">{{ currentTrace.question }}</el-descriptions-item>
         <el-descriptions-item label="回答预览">{{ currentTrace.answerPreview }}</el-descriptions-item>
+        <el-descriptions-item label="路由结果">{{ currentTrace.routeDecision }}</el-descriptions-item>
+        <el-descriptions-item label="选中知识库">{{ currentTrace.selectedKnowledgeBaseIds || '[]' }}</el-descriptions-item>
         <el-descriptions-item label="Vector命中">{{ currentTrace.vectorHits }}</el-descriptions-item>
         <el-descriptions-item label="BM25命中">{{ currentTrace.bm25Hits }}</el-descriptions-item>
         <el-descriptions-item label="融合结果">{{ currentTrace.fusedHits }}</el-descriptions-item>
@@ -426,7 +428,7 @@ const loadEvalDocuments = async () => {
 
 const documentLabel = (docId) => {
   const doc = evalDocuments.value.find((item) => String(item.id) === String(docId))
-  return doc ? `#${doc.id} ${doc.title}` : `#${docId}`
+  return doc ? `[${doc.knowledgeBaseName || '未知知识库'}] #${doc.id} ${doc.title}` : `#${docId}`
 }
 
 const loadChunkGroups = async () => {

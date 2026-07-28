@@ -32,6 +32,7 @@ public class DocumentMetadataBuilder {
                                  Long ingestJobId) {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("source_doc_id", Objects.toString(sourceDocument.getId(), ""));
+        metadata.put("knowledge_base_id", Objects.toString(sourceDocument.getKnowledgeBaseId(), ""));
         metadata.put("title", Objects.toString(sourceDocument.getTitle(), ""));
         metadata.put("storage_name", Objects.toString(sourceDocument.getStorageName(), ""));
         metadata.put("chunk_index", String.valueOf(chunkIndex));

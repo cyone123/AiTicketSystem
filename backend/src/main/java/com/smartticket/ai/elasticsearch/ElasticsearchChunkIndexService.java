@@ -135,7 +135,28 @@ public class ElasticsearchChunkIndexService {
                 "size", maxResults,
                 "query", Map.of("match", Map.of("text", Map.of("query", query)))
         );
+        return executeSearch(request);
+    }
 
+    public List<ElasticsearchChunkDocument> search(String query, int maxResults,
+                                                   List<String> knowledgeBaseIds) {
+        if (!properties.isEnabled() || !StringUtils.hasText(query) || maxResults <= 0
+                || knowledgeBaseIds == null || knowledgeBaseIds.isEmpty()) {
+            return List.of();
+        }
+        ensureIndex();
+        Map<String, Object> request = Map.of(
+                "size", maxResults,
+                "query", Map.of("bool", Map.of(
+                        "must", List.of(Map.of("match", Map.of("text", Map.of("query", query)))),
+                        "filter", List.of(Map.of("terms", Map.of("knowledge_base_id", knowledgeBaseIds)))
+                ))
+        );
+
+        return executeSearch(request);
+    }
+
+    private List<ElasticsearchChunkDocument> executeSearch(Map<String, Object> request) {
         Map<String, Object> response = restClient.post()
                 .uri("/{index}/_search", properties.getIndexName())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -217,6 +238,7 @@ public class ElasticsearchChunkIndexService {
         Map<String, Object> propertiesMapping = new LinkedHashMap<>();
         propertiesMapping.put("text", textMapping);
         propertiesMapping.put("source_doc_id", Map.of("type", "keyword"));
+        propertiesMapping.put("knowledge_base_id", Map.of("type", "keyword"));
         propertiesMapping.put("title", Map.of("type", "keyword"));
         propertiesMapping.put("storage_name", Map.of("type", "keyword"));
         propertiesMapping.put("chunk_index", Map.of("type", "keyword"));
@@ -283,6 +305,7 @@ public class ElasticsearchChunkIndexService {
                     .score(asDouble(itemMap.get("_score")))
                     .text(asString(source.get("text")))
                     .sourceDocId(asString(source.get("source_doc_id")))
+                    .knowledgeBaseId(asString(source.get("knowledge_base_id")))
                     .title(asString(source.get("title")))
                     .storageName(asString(source.get("storage_name")))
                     .chunkIndex(asString(source.get("chunk_index")))

@@ -52,6 +52,8 @@ public class SourceDocument implements Serializable {
 
     private LocalDateTime updateTime;
 
+    private Long knowledgeBaseId;
+
     public SourceDocument(Long id, String title, String storageName, LocalDateTime createTime, Integer status) {
         this.id = id;
         this.title = title;

@@ -18,6 +18,7 @@ public class RagTraceVO {
     private String question;
     private String answerPreview;
     private String routeDecision;
+    private String selectedKnowledgeBaseIds;
     private String transformedQuery;
     private String vectorHits;
     private String bm25Hits;

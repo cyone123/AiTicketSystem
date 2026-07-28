@@ -15,7 +15,9 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyCollection;
 
 class ReadyDocumentContentRetrieverTest {
 
@@ -27,13 +29,14 @@ class ReadyDocumentContentRetrieverTest {
         SourceDocumentMapper mapper = mock(SourceDocumentMapper.class);
         SourceDocument document = sourceDocument();
         document.setReadyIngestVersion(null);
-        when(mapper.selectById(7L)).thenReturn(document);
+        when(mapper.selectBatchIds(anyCollection())).thenReturn(List.of(document));
         ReadyDocumentContentRetriever retriever = new ReadyDocumentContentRetriever(delegate, mapper);
 
         List<Content> contents = retriever.retrieve(Query.from("question"));
 
         assertEquals(1, contents.size());
         assertEquals("legacy", contents.get(0).textSegment().text());
+        verify(mapper).selectBatchIds(anyCollection());
     }
 
     @Test
@@ -44,13 +47,35 @@ class ReadyDocumentContentRetrieverTest {
         SourceDocumentMapper mapper = mock(SourceDocumentMapper.class);
         SourceDocument document = sourceDocument();
         document.setReadyIngestVersion("v2");
-        when(mapper.selectById(7L)).thenReturn(document);
+        when(mapper.selectBatchIds(anyCollection())).thenReturn(List.of(document));
         ReadyDocumentContentRetriever retriever = new ReadyDocumentContentRetriever(delegate, mapper);
 
         List<Content> contents = retriever.retrieve(Query.from("question"));
 
         assertEquals(1, contents.size());
         assertEquals("ready", contents.get(0).textSegment().text());
+        verify(mapper).selectBatchIds(anyCollection());
+    }
+
+    @Test
+    void rejectsCandidateOutsideSelectedKnowledgeBase() {
+        Content candidate = content("other", Map.of(
+                "source_doc_id", "7",
+                "chunk_index", "0",
+                "ingest_version", "v2"
+        ));
+        SourceDocumentMapper mapper = mock(SourceDocumentMapper.class);
+        SourceDocument document = sourceDocument();
+        document.setKnowledgeBaseId(99L);
+        document.setReadyIngestVersion("v2");
+        when(mapper.selectBatchIds(anyCollection())).thenReturn(List.of(document));
+        ReadyDocumentContentRetriever retriever = new ReadyDocumentContentRetriever(
+                query -> List.of(candidate),
+                mapper,
+                java.util.Set.of(12L)
+        );
+
+        assertEquals(List.of(), retriever.retrieve(Query.from("question")));
     }
 
     private Content content(String text, Map<String, Object> metadata) {

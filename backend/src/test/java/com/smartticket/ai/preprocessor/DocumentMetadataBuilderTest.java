@@ -20,10 +20,12 @@ class DocumentMetadataBuilderTest {
                 LocalDateTime.now(),
                 0
         );
+        sourceDocument.setKnowledgeBaseId(12L);
 
         Metadata metadata = DocumentMetadataBuilder.build(sourceDocument, 2, 9);
 
         assertEquals("7", metadata.getString("source_doc_id"));
+        assertEquals("12", metadata.getString("knowledge_base_id"));
         assertEquals("faq.pdf", metadata.getString("title"));
         assertEquals("stored-faq.pdf", metadata.getString("storage_name"));
         assertEquals("2", metadata.getString("chunk_index"));

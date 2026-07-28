@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkDocument;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
 import com.smartticket.constant.SourceDocumentStatus;
+import com.smartticket.entity.KnowledgeBase;
 import com.smartticket.entity.SourceDocument;
 import com.smartticket.exception.BusinessException;
+import com.smartticket.mapper.KnowledgeBaseMapper;
 import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.vo.RagEvalChunkOptionVO;
 import com.smartticket.vo.RagEvalDocumentOptionVO;
@@ -15,6 +17,10 @@ import org.springframework.util.StringUtils;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 评估样例编辑时的文档/Chunk选择支持：列出可用文档及其当前ready版本的chunk。
@@ -28,15 +34,29 @@ public class RagEvalChunkBrowseService {
     @Resource
     private SourceDocumentMapper sourceDocumentMapper;
     @Resource
+    private KnowledgeBaseMapper knowledgeBaseMapper;
+    @Resource
     private ElasticsearchChunkIndexService elasticsearchChunkIndexService;
 
     public List<RagEvalDocumentOptionVO> listDocuments() {
         List<SourceDocument> documents = sourceDocumentMapper.selectList(
                 new QueryWrapper<SourceDocument>().orderByDesc("id"));
+        List<Long> knowledgeBaseIds = documents.stream()
+                .map(SourceDocument::getKnowledgeBaseId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, KnowledgeBase> knowledgeBases = knowledgeBaseIds.isEmpty()
+                ? Map.of()
+                : knowledgeBaseMapper.selectBatchIds(knowledgeBaseIds).stream()
+                        .collect(Collectors.toMap(KnowledgeBase::getId, Function.identity()));
         return documents.stream()
                 .map(document -> RagEvalDocumentOptionVO.builder()
                         .id(document.getId())
                         .title(document.getTitle())
+                        .knowledgeBaseName(knowledgeBases.containsKey(document.getKnowledgeBaseId())
+                                ? knowledgeBases.get(document.getKnowledgeBaseId()).getName()
+                                : null)
                         .status(document.getStatus())
                         .ready(document.getStatus() != null
                                 && document.getStatus() == SourceDocumentStatus.READY

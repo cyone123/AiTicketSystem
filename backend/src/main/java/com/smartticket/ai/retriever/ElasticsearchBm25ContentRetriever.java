@@ -16,20 +16,27 @@ public class ElasticsearchBm25ContentRetriever implements ContentRetriever {
 
     private final ElasticsearchChunkIndexService chunkIndexService;
     private final HybridRetrievalProperties properties;
+    private final List<String> knowledgeBaseIds;
 
     public ElasticsearchBm25ContentRetriever(ElasticsearchChunkIndexService chunkIndexService,
                                              HybridRetrievalProperties properties) {
+        this(chunkIndexService, properties, List.of());
+    }
+
+    public ElasticsearchBm25ContentRetriever(ElasticsearchChunkIndexService chunkIndexService,
+                                             HybridRetrievalProperties properties,
+                                             List<String> knowledgeBaseIds) {
         this.chunkIndexService = chunkIndexService;
         this.properties = properties;
+        this.knowledgeBaseIds = List.copyOf(knowledgeBaseIds);
     }
 
     @Override
     public List<Content> retrieve(Query query) {
         try {
-            List<ElasticsearchChunkDocument> documents = chunkIndexService.search(
-                    query.text(),
-                    properties.getBm25MaxResults()
-            );
+            List<ElasticsearchChunkDocument> documents = knowledgeBaseIds.isEmpty()
+                    ? chunkIndexService.search(query.text(), properties.getBm25MaxResults())
+                    : chunkIndexService.search(query.text(), properties.getBm25MaxResults(), knowledgeBaseIds);
             return documents.stream()
                     .map(this::toContent)
                     .toList();

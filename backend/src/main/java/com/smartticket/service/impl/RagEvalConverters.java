@@ -99,6 +99,7 @@ final class RagEvalConverters {
                 .question(trace.getQuestion())
                 .answerPreview(trace.getAnswerPreview())
                 .routeDecision(trace.getRouteDecision())
+                .selectedKnowledgeBaseIds(trace.getSelectedKnowledgeBaseIds())
                 .transformedQuery(trace.getTransformedQuery())
                 .vectorHits(trace.getVectorHits())
                 .bm25Hits(trace.getBm25Hits())
