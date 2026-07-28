@@ -19,6 +19,9 @@ DEFAULT_THRESHOLDS = {
     "answer_correctness": 0.70,
     "ragas_context_recall": 0.70,
     "route_accuracy": 0.9,
+    "knowledge_base_route_exact_match": 0.9,
+    "knowledge_base_precision": 0.9,
+    "knowledge_base_recall": 0.9,
     "max_latency_ms": 30000.0,
 }
 
@@ -42,7 +45,11 @@ def run_once(client: BackendClient) -> bool:
             metric_result = compute_case_metrics(case, evaluation)
             optional_metrics, ragas_error = compute_optional_ragas_metrics(case, evaluation, client.config)
             metrics = {**metric_result.metrics, **optional_metrics}
-            pass_flag = route_aware_pass(case, metrics, DEFAULT_THRESHOLDS) and ragas_error is None
+            pass_flag = (
+                not evaluation.get("errorMessage")
+                and route_aware_pass(case, metrics, DEFAULT_THRESHOLDS)
+                and ragas_error is None
+            )
             metrics_by_case.append(metrics)
             error_message = evaluation.get("errorMessage")
             if ragas_error:
@@ -59,6 +66,7 @@ def run_once(client: BackendClient) -> bool:
                     "latencyMs": evaluation.get("latencyMs"),
                     "tokenUsage": evaluation.get("tokenUsage"),
                     "routeDecision": evaluation.get("routeDecision"),
+                    "selectedKnowledgeBaseIds": evaluation.get("selectedKnowledgeBaseIds"),
                     "retrievedChunkIds": evaluation.get("retrievedChunkIds"),
                     "finalChunkIds": evaluation.get("finalChunkIds"),
                     "errorMessage": error_message,
@@ -66,7 +74,11 @@ def run_once(client: BackendClient) -> bool:
                 }
             )
         aggregate = aggregate_metrics(metrics_by_case)
-        for flag in ("retrieval_ground_truth_missing", "route_ground_truth_missing"):
+        for flag in (
+            "retrieval_ground_truth_missing",
+            "route_ground_truth_missing",
+            "knowledge_base_ground_truth_missing",
+        ):
             missing_count = sum(1 for metric in metrics_by_case if metric.get(flag))
             if missing_count:
                 aggregate[f"{flag}_count"] = float(missing_count)

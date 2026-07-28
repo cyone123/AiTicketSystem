@@ -27,4 +27,6 @@ public interface IRagEvalDatasetService extends IService<RagEvalDataset> {
     RagEvalCaseVO promoteTrace(RagEvalPromoteTraceDTO dto);
 
     void markCasesReviewNeededBySourceDocument(Long sourceDocId);
+
+    void markCasesReviewNeededByKnowledgeBase(Long knowledgeBaseId);
 }

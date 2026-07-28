@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartticket.constant.RagEvaluationConstants;
 import com.smartticket.ai.config.RetrievalConfigSnapshotProvider;
 import com.smartticket.dto.*;
@@ -28,12 +30,16 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEvalRun>
         implements IRagEvalRunService {
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Resource
     private RagEvalRunMapper runMapper;
@@ -102,6 +108,7 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
         List<RagEvalCase> cases = caseMapper.selectList(new QueryWrapper<RagEvalCase>()
                 .eq("dataset_id", run.getDatasetId())
                 .eq("enabled", true)
+                .eq("review_status", RagEvaluationConstants.CASE_READY)
                 .orderByAsc("id"));
         return cases.stream().map(this::toCaseDTO).toList();
     }
@@ -134,6 +141,7 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
         result.setLatencyMs(dto.getLatencyMs());
         result.setTokenUsage(dto.getTokenUsage());
         result.setRouteDecision(dto.getRouteDecision());
+        result.setSelectedKnowledgeBaseIds(dto.getSelectedKnowledgeBaseIds());
         result.setRetrievedChunkIds(dto.getRetrievedChunkIds());
         result.setFinalChunkIds(dto.getFinalChunkIds());
         result.setErrorMessage(dto.getErrorMessage());
@@ -204,7 +212,9 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
             if (baseResult == null) {
                 continue;
             }
-            if (!Objects.equals(baseResult.getRouteDecision(), candidateResult.getRouteDecision())) {
+            if (!Objects.equals(baseResult.getRouteDecision(), candidateResult.getRouteDecision())
+                    || !jsonIdSet(baseResult.getSelectedKnowledgeBaseIds())
+                    .equals(jsonIdSet(candidateResult.getSelectedKnowledgeBaseIds()))) {
                 routeChanged.add(candidateResult.getCaseId());
             }
             if (Boolean.TRUE.equals(baseResult.getPassFlag()) && Boolean.FALSE.equals(candidateResult.getPassFlag())) {
@@ -257,6 +267,7 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
         dto.setQuestion(evalCase.getQuestion());
         dto.setExpectedAnswer(evalCase.getExpectedAnswer());
         dto.setExpectedRoute(evalCase.getExpectedRoute());
+        dto.setExpectedKnowledgeBaseIds(evalCase.getExpectedKnowledgeBaseIds());
         dto.setExpectedSourceDocIds(evalCase.getExpectedSourceDocIds());
         dto.setExpectedChunkIds(evalCase.getExpectedChunkIds());
         dto.setCategory(evalCase.getCategory());
@@ -269,6 +280,23 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
 
     private String nullSafeJson(String value) {
         return StringUtils.hasText(value) ? value : "{}";
+    }
+
+    private Set<String> jsonIdSet(String value) {
+        if (!StringUtils.hasText(value)) {
+            return Set.of();
+        }
+        try {
+            JsonNode node = objectMapper.readTree(value);
+            if (!node.isArray()) {
+                return Set.of();
+            }
+            Set<String> ids = new LinkedHashSet<>();
+            node.forEach(item -> ids.add(item.asText()));
+            return ids;
+        } catch (Exception ignored) {
+            return Set.of();
+        }
     }
 
     private int pageNo(RagEvalPageQueryDTO dto) {

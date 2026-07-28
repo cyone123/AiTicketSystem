@@ -22,6 +22,8 @@ public final class RagEvaluationConstants {
     public static final String ROUTE_TICKET_ESCALATION = "TICKET_ESCALATION";
     public static final String ROUTE_REFUSE = "REFUSE";
     public static final String ROUTE_NO_ANSWER = "NO_ANSWER";
+    /** 仅用于实际运行结果，不能作为评估样例的期望路由。 */
+    public static final String ROUTE_ROUTER_ERROR = "ROUTER_ERROR";
 
     public static final String TRACE_ONLINE = "ONLINE";
     public static final String TRACE_EVALUATION = "EVALUATION";

@@ -1,7 +1,9 @@
 from rag_eval_worker.metrics import (
     aggregate_metrics,
     compute_case_metrics,
+    compute_knowledge_base_routing_metrics,
     compute_retrieval_metrics,
+    normalize_entity_ids,
     normalize_chunk_ids,
     route_aware_pass,
     threshold_result,
@@ -10,6 +12,24 @@ from rag_eval_worker.metrics import (
 
 def test_normalize_chunk_ids_accepts_dict_hits():
     assert normalize_chunk_ids('[{"chunkId":"1:0"},{"chunkId":"1:1"}]') == ["1:0", "1:1"]
+
+
+def test_knowledge_base_metrics_measure_exact_over_and_under_selection():
+    exact = compute_knowledge_base_routing_metrics(["1", "2"], ["2", "1"])
+    assert exact["knowledge_base_route_exact_match"] == 1.0
+    assert exact["knowledge_base_precision"] == 1.0
+    assert exact["knowledge_base_recall"] == 1.0
+
+    partial = compute_knowledge_base_routing_metrics(["1", "2"], ["2", "3"])
+    assert partial["knowledge_base_route_exact_match"] == 0.0
+    assert partial["knowledge_base_precision"] == 0.5
+    assert partial["knowledge_base_recall"] == 0.5
+    assert partial["knowledge_base_over_selection_rate"] == 0.5
+    assert partial["knowledge_base_under_selection_rate"] == 0.5
+
+
+def test_normalize_entity_ids_accepts_numeric_json_values():
+    assert normalize_entity_ids("[1,2]") == ["1", "2"]
 
 
 def test_retrieval_metrics_find_expected_chunk():
@@ -34,10 +54,50 @@ def test_case_metrics_flag_missing_ground_truth():
 
 
 def test_case_metrics_route_failure_fails_gate():
-    case = {"expectedChunkIds": '["1:0"]', "expectedRoute": "LOCAL_KB"}
-    evaluation = {"retrievedChunkIds": '["1:0"]', "finalChunkIds": '["1:0"]', "routeDecision": "NO_ANSWER"}
+    case = {
+        "expectedChunkIds": '["1:0"]',
+        "expectedRoute": "LOCAL_KB",
+        "expectedKnowledgeBaseIds": "[1]",
+    }
+    evaluation = {
+        "retrievedChunkIds": '["1:0"]',
+        "finalChunkIds": '["1:0"]',
+        "routeDecision": "NO_ANSWER",
+        "selectedKnowledgeBaseIds": "[]",
+    }
     result = compute_case_metrics(case, evaluation, {"hit_at_k": 1.0, "context_recall": 1.0, "route_accuracy": 1.0})
     assert result.metrics["route_accuracy"] == 0.0
+    assert result.pass_flag is False
+
+
+def test_case_metrics_gate_multi_knowledge_base_selection():
+    case = {
+        "expectedRoute": "LOCAL_KB",
+        "expectedKnowledgeBaseIds": "[1,2]",
+    }
+    evaluation = {
+        "routeDecision": "LOCAL_KB",
+        "selectedKnowledgeBaseIds": "[1,3]",
+    }
+    result = compute_case_metrics(case, evaluation, {
+        "route_accuracy": 1.0,
+        "knowledge_base_route_exact_match": 1.0,
+        "knowledge_base_precision": 0.9,
+        "knowledge_base_recall": 0.9,
+    })
+    assert result.metrics["route_accuracy"] == 1.0
+    assert result.metrics["knowledge_base_route_exact_match"] == 0.0
+    assert result.pass_flag is False
+
+
+def test_case_metrics_with_router_error_never_passes():
+    case = {"expectedRoute": "NO_ANSWER"}
+    evaluation = {
+        "routeDecision": "NO_ANSWER",
+        "errorMessage": "QueryRouter unavailable",
+    }
+    result = compute_case_metrics(case, evaluation, {"route_accuracy": 1.0})
+    assert result.metrics["route_accuracy"] == 1.0
     assert result.pass_flag is False
 
 

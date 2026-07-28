@@ -39,6 +39,9 @@
           <el-table :data="cases" stripe>
             <el-table-column prop="question" label="问题" min-width="260" show-overflow-tooltip />
             <el-table-column prop="expectedRoute" label="期望路由" width="150" />
+            <el-table-column label="期望知识库" min-width="150" show-overflow-tooltip>
+              <template #default="{ row }">{{ parseJsonArray(row.expectedKnowledgeBaseIds).join(', ') || '-' }}</template>
+            </el-table-column>
             <el-table-column prop="category" label="分类" width="120" />
             <el-table-column prop="difficulty" label="难度" width="100" />
             <el-table-column prop="reviewStatus" label="复核状态" width="130" />
@@ -145,8 +148,26 @@
         <el-form-item label="问题"><el-input v-model="caseForm.question" type="textarea" :rows="3" /></el-form-item>
         <el-form-item label="期望答案"><el-input v-model="caseForm.expectedAnswer" type="textarea" :rows="3" /></el-form-item>
         <el-form-item label="期望路由">
-          <el-select v-model="caseForm.expectedRoute">
+          <el-select v-model="caseForm.expectedRoute" @change="onExpectedRouteChange">
             <el-option v-for="route in routes" :key="route" :label="route" :value="route" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="期望知识库">
+          <el-select
+            v-model="caseKnowledgeBaseIds"
+            multiple
+            filterable
+            :disabled="caseForm.expectedRoute !== 'LOCAL_KB'"
+            placeholder="选择路由应命中的知识库"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="knowledgeBase in knowledgeBases"
+              :key="knowledgeBase.id"
+              :label="`#${knowledgeBase.id} ${knowledgeBase.name}`"
+              :value="knowledgeBase.id"
+              :disabled="knowledgeBase.status !== 1"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="期望文档">
@@ -224,6 +245,8 @@
             <el-descriptions :column="1" border class="result-detail">
               <el-descriptions-item label="问题">{{ row.evalCase?.question || '-' }}</el-descriptions-item>
               <el-descriptions-item label="期望答案">{{ row.evalCase?.expectedAnswer || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="期望知识库">{{ row.evalCase?.expectedKnowledgeBaseIds || '[]' }}</el-descriptions-item>
+              <el-descriptions-item label="实际知识库">{{ row.selectedKnowledgeBaseIds || '[]' }}</el-descriptions-item>
               <el-descriptions-item label="基准缺失">{{ groundTruthMissing(row) || '-' }}</el-descriptions-item>
               <el-descriptions-item label="Judge错误">{{ ragasError(row) || '-' }}</el-descriptions-item>
               <el-descriptions-item label="原始指标">{{ row.metrics }}</el-descriptions-item>
@@ -295,6 +318,7 @@
 import { onMounted, ref } from 'vue'
 import { DataAnalysis, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { getKnowledgeBases } from '@/apis/knowledgeBase'
 import {
   pageEvalDatasetsAPI,
   createEvalDatasetAPI,
@@ -315,7 +339,7 @@ import {
 
 const activeTab = ref('datasets')
 const pageSize = 10
-const routes = ['LOCAL_KB', 'WEB_SEARCH', 'TICKET_ESCALATION', 'REFUSE', 'NO_ANSWER']
+const routes = ['LOCAL_KB', 'TICKET_ESCALATION', 'NO_ANSWER']
 
 const datasets = ref([])
 const datasetTotal = ref(0)
@@ -347,6 +371,8 @@ const runForm = ref({})
 const promoteForm = ref({})
 
 const evalDocuments = ref([])
+const knowledgeBases = ref([])
+const caseKnowledgeBaseIds = ref([])
 const caseDocIds = ref([])
 const caseChunkIds = ref([])
 const chunkOptionGroups = ref([])
@@ -426,6 +452,12 @@ const loadEvalDocuments = async () => {
   evalDocuments.value = res.data || []
 }
 
+const loadKnowledgeBases = async () => {
+  if (knowledgeBases.value.length) return
+  const res = await getKnowledgeBases()
+  knowledgeBases.value = res.data || []
+}
+
 const documentLabel = (docId) => {
   const doc = evalDocuments.value.find((item) => String(item.id) === String(docId))
   return doc ? `[${doc.knowledgeBaseName || '未知知识库'}] #${doc.id} ${doc.title}` : `#${docId}`
@@ -455,7 +487,21 @@ const loadChunkGroups = async () => {
 const onCaseDocsChange = async () => {
   const selectedDocs = new Set(caseDocIds.value.map(String))
   caseChunkIds.value = caseChunkIds.value.filter((chunkId) => selectedDocs.has(chunkDocId(chunkId)))
+  const selectedKnowledgeBases = new Set(caseKnowledgeBaseIds.value.map(Number))
+  evalDocuments.value
+    .filter((doc) => selectedDocs.has(String(doc.id)) && doc.knowledgeBaseId)
+    .forEach((doc) => selectedKnowledgeBases.add(Number(doc.knowledgeBaseId)))
+  caseKnowledgeBaseIds.value = [...selectedKnowledgeBases]
   await loadChunkGroups()
+}
+
+const onExpectedRouteChange = (route) => {
+  if (route !== 'LOCAL_KB') {
+    caseKnowledgeBaseIds.value = []
+    caseDocIds.value = []
+    caseChunkIds.value = []
+    chunkOptionGroups.value = []
+  }
 }
 
 const openCaseDialog = async (row) => {
@@ -464,16 +510,22 @@ const openCaseDialog = async (row) => {
     expectedRoute: 'LOCAL_KB',
     enabled: true
   }
+  caseKnowledgeBaseIds.value = parseJsonArray(caseForm.value.expectedKnowledgeBaseIds).map(Number)
+  if (caseForm.value.expectedRoute !== 'LOCAL_KB') {
+    caseKnowledgeBaseIds.value = []
+  }
   caseChunkIds.value = parseJsonArray(caseForm.value.expectedChunkIds)
   const docIds = new Set(parseJsonArray(caseForm.value.expectedSourceDocIds))
   caseChunkIds.value.forEach((chunkId) => docIds.add(chunkDocId(chunkId)))
   caseDocIds.value = [...docIds]
   caseDialogVisible.value = true
+  await loadKnowledgeBases()
   await loadEvalDocuments()
   await loadChunkGroups()
 }
 
 const saveCase = async () => {
+  caseForm.value.expectedKnowledgeBaseIds = JSON.stringify(caseKnowledgeBaseIds.value.map(Number))
   caseForm.value.expectedSourceDocIds = JSON.stringify(caseDocIds.value)
   caseForm.value.expectedChunkIds = JSON.stringify(caseChunkIds.value)
   await saveEvalCaseAPI(caseForm.value)
@@ -587,6 +639,7 @@ const groundTruthMissing = (row) => {
   const parts = []
   if (metrics.retrieval_ground_truth_missing) parts.push('缺少期望Chunk基准，检索指标未评估')
   if (metrics.route_ground_truth_missing) parts.push('缺少期望路由基准，路由准确率未评估')
+  if (metrics.knowledge_base_ground_truth_missing) parts.push('缺少期望知识库基准，知识库路由未评估')
   return parts.join('；')
 }
 

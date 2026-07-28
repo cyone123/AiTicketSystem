@@ -48,10 +48,15 @@ $env:BENCHMARK_REDIS_DATABASE = "15"
 | `BENCHMARK_EMBEDDING_DIMENSION` | 1024 | Mock 向量维度，须与 PgVector 表一致 |
 | `BENCHMARK_SEED` | 20260728 | 确定性失败采样和向量生成种子 |
 | `BENCHMARK_RETRIEVAL_STRATEGY` | VECTOR_ONLY | 检索实验组 |
+| `BENCHMARK_ROUTE_ANSWER` | LOCAL_KB | Router 固定输出的业务路由 |
+| `BENCHMARK_ROUTE_KNOWLEDGE_BASE_IDS` | 空 | LOCAL_KB 固定选择的知识库 ID，逗号分隔；为空时选目录首个 ID |
 
 检索策略取值：`VECTOR_ONLY`、`BM25_ONLY`、`HYBRID_RRF`、`HYBRID_RERANK`。
 选择含 BM25 的策略时还必须启用独立 Elasticsearch；选择 `HYBRID_RERANK` 时必须在非 Mock
 质量实验中提供有效 ReRank 配置。
+
+Router 路由取值：`LOCAL_KB`、`TICKET_ESCALATION`、`NO_ANSWER`。技术故障会记录为
+`ROUTER_ERROR`；它只表示实际执行失败，不能作为数据集的期望路由，并且对应评估样例必定失败。
 
 ## 4. 指标口径
 

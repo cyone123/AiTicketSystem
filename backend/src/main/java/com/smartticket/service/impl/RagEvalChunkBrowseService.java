@@ -3,6 +3,7 @@ package com.smartticket.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkDocument;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
+import com.smartticket.constant.KnowledgeBaseStatus;
 import com.smartticket.constant.SourceDocumentStatus;
 import com.smartticket.entity.KnowledgeBase;
 import com.smartticket.entity.SourceDocument;
@@ -39,21 +40,27 @@ public class RagEvalChunkBrowseService {
     private ElasticsearchChunkIndexService elasticsearchChunkIndexService;
 
     public List<RagEvalDocumentOptionVO> listDocuments() {
-        List<SourceDocument> documents = sourceDocumentMapper.selectList(
-                new QueryWrapper<SourceDocument>().orderByDesc("id"));
-        List<Long> knowledgeBaseIds = documents.stream()
-                .map(SourceDocument::getKnowledgeBaseId)
-                .filter(Objects::nonNull)
-                .distinct()
+        List<KnowledgeBase> enabledKnowledgeBases = knowledgeBaseMapper.selectList(
+                new QueryWrapper<KnowledgeBase>()
+                        .eq("status", KnowledgeBaseStatus.ENABLED)
+                        .orderByAsc("id"));
+        if (enabledKnowledgeBases.isEmpty()) {
+            return List.of();
+        }
+        List<Long> enabledKnowledgeBaseIds = enabledKnowledgeBases.stream()
+                .map(KnowledgeBase::getId)
                 .toList();
-        Map<Long, KnowledgeBase> knowledgeBases = knowledgeBaseIds.isEmpty()
-                ? Map.of()
-                : knowledgeBaseMapper.selectBatchIds(knowledgeBaseIds).stream()
-                        .collect(Collectors.toMap(KnowledgeBase::getId, Function.identity()));
+        List<SourceDocument> documents = sourceDocumentMapper.selectList(
+                new QueryWrapper<SourceDocument>()
+                        .in("knowledge_base_id", enabledKnowledgeBaseIds)
+                        .orderByDesc("id"));
+        Map<Long, KnowledgeBase> knowledgeBases = enabledKnowledgeBases.stream()
+                .collect(Collectors.toMap(KnowledgeBase::getId, Function.identity()));
         return documents.stream()
                 .map(document -> RagEvalDocumentOptionVO.builder()
                         .id(document.getId())
                         .title(document.getTitle())
+                        .knowledgeBaseId(document.getKnowledgeBaseId())
                         .knowledgeBaseName(knowledgeBases.containsKey(document.getKnowledgeBaseId())
                                 ? knowledgeBases.get(document.getKnowledgeBaseId()).getName()
                                 : null)
@@ -72,6 +79,11 @@ public class RagEvalChunkBrowseService {
         SourceDocument document = sourceDocumentMapper.selectById(documentId);
         if (document == null) {
             throw new BusinessException("文档不存在");
+        }
+        KnowledgeBase knowledgeBase = knowledgeBaseMapper.selectById(document.getKnowledgeBaseId());
+        if (knowledgeBase == null
+                || !Objects.equals(knowledgeBase.getStatus(), KnowledgeBaseStatus.ENABLED)) {
+            throw new BusinessException("文档所属知识库已停用，不能作为评估基准");
         }
         if (!StringUtils.hasText(document.getReadyIngestVersion())) {
             throw new BusinessException("文档尚未完成入库，暂无可选择的Chunk");

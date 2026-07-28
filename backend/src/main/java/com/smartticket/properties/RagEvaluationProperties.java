@@ -48,6 +48,9 @@ public class RagEvaluationProperties {
         private double faithfulness = 0.75;
         private double answerCorrectness = 0.70;
         private double routeAccuracy = 0.90;
+        private double knowledgeBaseRouteExactMatch = 0.90;
+        private double knowledgeBasePrecision = 0.90;
+        private double knowledgeBaseRecall = 0.90;
         private long maxLatencyMs = 30000;
         private Map<String, Double> custom = new LinkedHashMap<>();
     }

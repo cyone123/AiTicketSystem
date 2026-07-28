@@ -8,4 +8,12 @@
         where expected_source_doc_ids like concat('%', #{sourceDocId}, '%')
            or expected_chunk_ids like concat('%', #{sourceDocId}, ':%')
     </update>
+    <update id="markReviewNeededByKnowledgeBase">
+        update rag_eval_case
+        set review_status = 'REVIEW_NEEDED',
+            update_time = now()
+        where expected_knowledge_base_ids is not null
+          and json_valid(expected_knowledge_base_ids)
+          and json_contains(expected_knowledge_base_ids, #{knowledgeBaseIdJson}, '$')
+    </update>
 </mapper>

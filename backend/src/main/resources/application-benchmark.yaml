@@ -8,6 +8,7 @@ benchmark:
     fail-after-tokens: ${BENCHMARK_FAIL_AFTER_TOKENS:0}
     response-token-prefix: ${BENCHMARK_RESPONSE_TOKEN_PREFIX:mock-token-}
     route-answer: ${BENCHMARK_ROUTE_ANSWER:LOCAL_KB}
+    route-knowledge-base-ids: ${BENCHMARK_ROUTE_KNOWLEDGE_BASE_IDS:}
     transformed-query: ${BENCHMARK_TRANSFORMED_QUERY:benchmark-query}
     embedding-dimension: ${BENCHMARK_EMBEDDING_DIMENSION:1024}
     embedding-delay-ms: ${BENCHMARK_EMBEDDING_DELAY_MS:25}

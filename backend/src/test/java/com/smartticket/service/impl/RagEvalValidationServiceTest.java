@@ -24,6 +24,7 @@ class RagEvalValidationServiceTest {
         dto.setDatasetId(1L);
         dto.setQuestion("question");
         dto.setExpectedRoute("LOCAL_KB");
+        dto.setExpectedKnowledgeBaseIds("[1,2]");
         dto.setExpectedSourceDocIds("[\"1\"]");
         dto.setExpectedChunkIds("[\"1:0\"]");
         assertDoesNotThrow(() -> validationService.validateCase(dto));
@@ -35,6 +36,29 @@ class RagEvalValidationServiceTest {
         dto.setDatasetId(1L);
         dto.setQuestion("question");
         dto.setExpectedRoute("UNKNOWN");
+        assertThrows(BusinessException.class, () -> validationService.validateCase(dto));
+    }
+
+    @Test
+    void rejectsInvalidKnowledgeBaseGroundTruth() {
+        RagEvalCaseDTO dto = new RagEvalCaseDTO();
+        dto.setDatasetId(1L);
+        dto.setQuestion("question");
+        dto.setExpectedRoute("LOCAL_KB");
+        dto.setExpectedKnowledgeBaseIds("[\"1\"]");
+        assertThrows(BusinessException.class, () -> validationService.validateCase(dto));
+
+        dto.setExpectedKnowledgeBaseIds("[]");
+        assertThrows(BusinessException.class, () -> validationService.validateCase(dto));
+    }
+
+    @Test
+    void rejectsKnowledgeBasesForNonLocalRoute() {
+        RagEvalCaseDTO dto = new RagEvalCaseDTO();
+        dto.setDatasetId(1L);
+        dto.setQuestion("question");
+        dto.setExpectedRoute("NO_ANSWER");
+        dto.setExpectedKnowledgeBaseIds("[1]");
         assertThrows(BusinessException.class, () -> validationService.validateCase(dto));
     }
 

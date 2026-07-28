@@ -19,6 +19,7 @@ public class RagEvalCaseResultVO {
     private Long latencyMs;
     private Long tokenUsage;
     private String routeDecision;
+    private String selectedKnowledgeBaseIds;
     private String retrievedChunkIds;
     private String finalChunkIds;
     private String errorMessage;

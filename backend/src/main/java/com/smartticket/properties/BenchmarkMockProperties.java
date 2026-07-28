@@ -4,6 +4,9 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 可复现压测所用的本地 Mock 模型参数。
  */
@@ -23,6 +26,8 @@ public class BenchmarkMockProperties {
     private int failAfterTokens = 0;
     private String responseTokenPrefix = "mock-token-";
     private String routeAnswer = "LOCAL_KB";
+    /** LOCAL_KB 路由固定选择的知识库；为空时选择当前目录中的第一个 ID。 */
+    private List<Long> routeKnowledgeBaseIds = new ArrayList<>();
     private String transformedQuery = "benchmark-query";
     private int embeddingDimension = 1024;
     private long embeddingDelayMs = 25;

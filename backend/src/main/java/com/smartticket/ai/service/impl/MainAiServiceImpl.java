@@ -256,6 +256,9 @@ public class MainAiServiceImpl implements MainAiService {
 
     private RagEvalStructuredResponseVO structuredResponse(String answer, RagTraceCollector traceCollector,
                                                            Long traceId, String errorMessage) {
+        String effectiveErrorMessage = errorMessage != null
+                ? errorMessage
+                : traceCollector.getErrorMessage();
         return RagEvalStructuredResponseVO.builder()
                 .answer(answer)
                 .traceId(traceId)
@@ -270,7 +273,7 @@ public class MainAiServiceImpl implements MainAiService {
                 .fallbackModelId(traceCollector.getFallbackModelId())
                 .tokenUsage(traceCollector.getTokenUsage())
                 .latencyMs(traceCollector.getLatencyMs())
-                .errorMessage(errorMessage)
+                .errorMessage(effectiveErrorMessage)
                 .build();
     }
 }

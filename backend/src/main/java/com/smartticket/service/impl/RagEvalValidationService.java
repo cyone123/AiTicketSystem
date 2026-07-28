@@ -39,6 +39,18 @@ public class RagEvalValidationService {
             throw new BusinessException("评估样例问题不能为空");
         }
         validateRoute(defaultRoute(dto.getExpectedRoute()));
+        int knowledgeBaseCount = validatePositiveLongJsonArray(
+                dto.getExpectedKnowledgeBaseIds(), "期望知识库ID");
+        String expectedRoute = defaultRoute(dto.getExpectedRoute());
+        if (RagEvaluationConstants.ROUTE_LOCAL_KB.equals(expectedRoute)
+                && StringUtils.hasText(dto.getExpectedKnowledgeBaseIds())
+                && knowledgeBaseCount == 0) {
+            throw new BusinessException("LOCAL_KB样例至少需要一个期望知识库");
+        }
+        if (!RagEvaluationConstants.ROUTE_LOCAL_KB.equals(expectedRoute)
+                && knowledgeBaseCount > 0) {
+            throw new BusinessException("非LOCAL_KB样例不能配置期望知识库");
+        }
         validateJsonArray(dto.getExpectedSourceDocIds(), "期望文档ID");
         validateJsonArray(dto.getExpectedChunkIds(), "期望Chunk ID");
     }
@@ -71,6 +83,28 @@ public class RagEvalValidationService {
             if (!objectMapper.readTree(value).isArray()) {
                 throw new BusinessException(fieldName + "必须是JSON数组");
             }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(fieldName + "不是合法JSON");
+        }
+    }
+
+    private int validatePositiveLongJsonArray(String value, String fieldName) {
+        if (!StringUtils.hasText(value)) {
+            return 0;
+        }
+        try {
+            var node = objectMapper.readTree(value);
+            if (!node.isArray()) {
+                throw new BusinessException(fieldName + "必须是JSON数组");
+            }
+            for (var item : node) {
+                if (!item.isIntegralNumber() || item.longValue() <= 0) {
+                    throw new BusinessException(fieldName + "必须只包含正整数");
+                }
+            }
+            return node.size();
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {

@@ -10,6 +10,7 @@ import com.smartticket.entity.SourceDocument;
 import com.smartticket.exception.BusinessException;
 import com.smartticket.mapper.KnowledgeBaseMapper;
 import com.smartticket.mapper.SourceDocumentMapper;
+import com.smartticket.service.impl.RagEvalDatasetServiceImpl;
 import com.smartticket.vo.KnowledgeBaseVO;
 import jakarta.annotation.Resource;
 import org.springframework.dao.DuplicateKeyException;
@@ -19,12 +20,15 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class KnowledgeBaseService extends ServiceImpl<KnowledgeBaseMapper, KnowledgeBase> {
 
     @Resource
     private SourceDocumentMapper sourceDocumentMapper;
+    @Resource
+    private RagEvalDatasetServiceImpl ragEvalDatasetService;
 
     public List<KnowledgeBaseVO> listKnowledgeBases() {
         return query().orderByDesc("id").list().stream().map(this::toVO).toList();
@@ -56,12 +60,19 @@ public class KnowledgeBaseService extends ServiceImpl<KnowledgeBaseMapper, Knowl
     @Transactional(rollbackFor = Exception.class)
     public KnowledgeBaseVO update(Long id, KnowledgeBaseDTO dto) {
         KnowledgeBase knowledgeBase = requireKnowledgeBase(id);
+        String previousName = knowledgeBase.getName();
+        String previousDescription = knowledgeBase.getDescription();
         applyAndValidate(knowledgeBase, dto);
+        boolean routingMetadataChanged = !Objects.equals(previousName, knowledgeBase.getName())
+                || !Objects.equals(previousDescription, knowledgeBase.getDescription());
         knowledgeBase.setUpdateTime(LocalDateTime.now());
         try {
             updateById(knowledgeBase);
         } catch (DuplicateKeyException e) {
             throw new BusinessException("知识库名称已存在");
+        }
+        if (routingMetadataChanged) {
+            ragEvalDatasetService.markCasesReviewNeededByKnowledgeBase(id);
         }
         return toVO(knowledgeBase);
     }
@@ -72,9 +83,13 @@ public class KnowledgeBaseService extends ServiceImpl<KnowledgeBaseMapper, Knowl
             throw new BusinessException("知识库状态只能为0或1");
         }
         KnowledgeBase knowledgeBase = requireKnowledgeBase(id);
+        boolean statusChanged = !Objects.equals(knowledgeBase.getStatus(), status);
         knowledgeBase.setStatus(status);
         knowledgeBase.setUpdateTime(LocalDateTime.now());
         updateById(knowledgeBase);
+        if (statusChanged) {
+            ragEvalDatasetService.markCasesReviewNeededByKnowledgeBase(id);
+        }
         return toVO(knowledgeBase);
     }
 
@@ -86,6 +101,7 @@ public class KnowledgeBaseService extends ServiceImpl<KnowledgeBaseMapper, Knowl
         if (documentCount != null && documentCount > 0) {
             throw new BusinessException("知识库内仍有文档，无法删除");
         }
+        ragEvalDatasetService.markCasesReviewNeededByKnowledgeBase(id);
         removeById(id);
     }
 

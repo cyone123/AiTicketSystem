@@ -36,6 +36,30 @@ def normalize_chunk_ids(value: str | list[Any] | None) -> list[str]:
     return result
 
 
+def normalize_entity_ids(value: str | list[Any] | None) -> list[str]:
+    return [str(item) for item in parse_json_list(value) if item is not None]
+
+
+def compute_knowledge_base_routing_metrics(
+    expected_knowledge_base_ids: Iterable[str],
+    selected_knowledge_base_ids: Iterable[str],
+) -> dict[str, float]:
+    expected = set(str(item) for item in expected_knowledge_base_ids)
+    selected = set(str(item) for item in selected_knowledge_base_ids)
+    matched = expected.intersection(selected)
+    extras = selected.difference(expected)
+    missing = expected.difference(selected)
+    precision = len(matched) / len(selected) if selected else (1.0 if not expected else 0.0)
+    recall = len(matched) / len(expected) if expected else 1.0
+    return {
+        "knowledge_base_route_exact_match": 1.0 if expected == selected else 0.0,
+        "knowledge_base_precision": precision,
+        "knowledge_base_recall": recall,
+        "knowledge_base_over_selection_rate": len(extras) / len(selected) if selected else 0.0,
+        "knowledge_base_under_selection_rate": len(missing) / len(expected) if expected else 0.0,
+    }
+
+
 def compute_retrieval_metrics(
     expected_chunk_ids: Iterable[str],
     retrieved_chunk_ids: Iterable[str],
@@ -99,10 +123,19 @@ def compute_case_metrics(case: dict[str, Any], evaluation: dict[str, Any], thres
         metrics["route_accuracy"] = 1.0 if expected_route == actual_route else 0.0
     else:
         metrics["route_ground_truth_missing"] = True
+
+    expected_knowledge_bases = case.get("expectedKnowledgeBaseIds")
+    if expected_knowledge_bases is not None and expected_knowledge_bases != "":
+        metrics.update(compute_knowledge_base_routing_metrics(
+            normalize_entity_ids(expected_knowledge_bases),
+            normalize_entity_ids(evaluation.get("selectedKnowledgeBaseIds")),
+        ))
+    else:
+        metrics["knowledge_base_ground_truth_missing"] = True
     metrics["latency_ms"] = float(evaluation.get("latencyMs") or 0)
     metrics["token_usage"] = float(evaluation.get("tokenUsage") or 0)
 
-    pass_flag = route_aware_pass(case, metrics, thresholds)
+    pass_flag = not evaluation.get("errorMessage") and route_aware_pass(case, metrics, thresholds)
     return MetricResult(metrics=metrics, pass_flag=pass_flag)
 
 
@@ -111,6 +144,11 @@ def route_aware_pass(case: dict[str, Any], metrics: dict[str, Any], thresholds: 
     expected_route = case.get("expectedRoute")
     # 只校验实际产出的指标：缺基准时对应指标不存在，不参与也不豁免其他门槛
     required = ["route_accuracy"] if expected_route else []
+    required.extend(key for key in (
+        "knowledge_base_route_exact_match",
+        "knowledge_base_precision",
+        "knowledge_base_recall",
+    ) if key in metrics)
     route_kind = expected_route or "LOCAL_KB"
     if route_kind == "LOCAL_KB":
         candidates = ["hit_at_k", "context_recall", "faithfulness", "answer_correctness", "ragas_context_recall"]

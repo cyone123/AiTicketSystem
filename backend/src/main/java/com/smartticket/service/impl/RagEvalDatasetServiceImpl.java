@@ -9,9 +9,11 @@ import com.smartticket.dto.*;
 import com.smartticket.entity.RagEvalCase;
 import com.smartticket.entity.RagEvalDataset;
 import com.smartticket.entity.RagTrace;
+import com.smartticket.entity.SourceDocument;
 import com.smartticket.exception.BusinessException;
 import com.smartticket.mapper.RagEvalCaseMapper;
 import com.smartticket.mapper.RagEvalDatasetMapper;
+import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.result.PageResult;
 import com.smartticket.service.IRagEvalDatasetService;
 import com.smartticket.vo.RagEvalCaseVO;
@@ -37,6 +39,8 @@ public class RagEvalDatasetServiceImpl extends ServiceImpl<RagEvalDatasetMapper,
     private RagTraceServiceImpl traceService;
     @Resource
     private RagEvalValidationService validationService;
+    @Resource
+    private SourceDocumentMapper sourceDocumentMapper;
 
     @Override
     public RagEvalDatasetVO createDataset(RagEvalDatasetDTO dto) {
@@ -102,6 +106,7 @@ public class RagEvalDatasetServiceImpl extends ServiceImpl<RagEvalDatasetMapper,
         evalCase.setQuestion(dto.getQuestion());
         evalCase.setExpectedAnswer(dto.getExpectedAnswer());
         evalCase.setExpectedRoute(validationService.defaultRoute(dto.getExpectedRoute()));
+        evalCase.setExpectedKnowledgeBaseIds(dto.getExpectedKnowledgeBaseIds());
         evalCase.setExpectedSourceDocIds(dto.getExpectedSourceDocIds());
         evalCase.setExpectedChunkIds(dto.getExpectedChunkIds());
         evalCase.setCategory(dto.getCategory());
@@ -160,6 +165,7 @@ public class RagEvalDatasetServiceImpl extends ServiceImpl<RagEvalDatasetMapper,
         caseDTO.setQuestion(trace.getQuestion());
         caseDTO.setExpectedAnswer(dto.getExpectedAnswer());
         caseDTO.setExpectedRoute(validationService.defaultRoute(dto.getExpectedRoute()));
+        caseDTO.setExpectedKnowledgeBaseIds(trace.getSelectedKnowledgeBaseIds());
         caseDTO.setExpectedChunkIds(trace.getFinalChunkIds());
         caseDTO.setCategory(dto.getCategory());
         caseDTO.setDifficulty(dto.getDifficulty());
@@ -176,6 +182,18 @@ public class RagEvalDatasetServiceImpl extends ServiceImpl<RagEvalDatasetMapper,
     public void markCasesReviewNeededBySourceDocument(Long sourceDocId) {
         if (sourceDocId != null) {
             caseMapper.markReviewNeededBySourceDocument(sourceDocId.toString());
+        }
+    }
+
+    @Override
+    public void markCasesReviewNeededByKnowledgeBase(Long knowledgeBaseId) {
+        if (knowledgeBaseId != null) {
+            caseMapper.markReviewNeededByKnowledgeBase(knowledgeBaseId.toString());
+            sourceDocumentMapper.selectList(new QueryWrapper<SourceDocument>()
+                            .select("id")
+                            .eq("knowledge_base_id", knowledgeBaseId))
+                    .forEach(document ->
+                            caseMapper.markReviewNeededBySourceDocument(document.getId().toString()));
         }
     }
 

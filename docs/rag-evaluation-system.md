@@ -9,6 +9,9 @@ Apply these scripts to the application database:
 1. `backend/src/main/resources/sql/rag-evaluation-system.sql`
 2. Optional seed data: `backend/src/main/resources/sql/rag-evaluation-seed.sql`
 
+For an existing evaluation installation, also apply
+`backend/src/main/resources/sql/rag-evaluation-multi-kb-routing.sql`.
+
 The seed dataset is intentionally marked with some `REVIEW_NEEDED` cases because source document ids and chunk ids must be calibrated after the local knowledge base is ingested.
 
 ## Backend Configuration

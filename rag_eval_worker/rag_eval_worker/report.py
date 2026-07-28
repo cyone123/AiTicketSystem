@@ -43,6 +43,9 @@ def main() -> None:
         "hit_at_k": 0.8,
         "context_recall": 0.7,
         "route_accuracy": 0.9,
+        "knowledge_base_route_exact_match": 0.9,
+        "knowledge_base_precision": 0.9,
+        "knowledge_base_recall": 0.9,
         "max_latency_ms": 30000,
     }
     report = build_report(load_json(args.baseline), load_json(args.candidate), thresholds)

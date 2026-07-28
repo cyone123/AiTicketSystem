@@ -5,6 +5,7 @@ import com.smartticket.entity.KnowledgeBase;
 import com.smartticket.exception.BusinessException;
 import com.smartticket.mapper.KnowledgeBaseMapper;
 import com.smartticket.mapper.SourceDocumentMapper;
+import com.smartticket.service.impl.RagEvalDatasetServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -18,14 +19,17 @@ class KnowledgeBaseServiceTest {
     private KnowledgeBaseService service;
     private KnowledgeBaseMapper mapper;
     private SourceDocumentMapper sourceDocumentMapper;
+    private RagEvalDatasetServiceImpl ragEvalDatasetService;
 
     @BeforeEach
     void setUp() {
         service = new KnowledgeBaseService();
         mapper = mock(KnowledgeBaseMapper.class);
         sourceDocumentMapper = mock(SourceDocumentMapper.class);
+        ragEvalDatasetService = mock(RagEvalDatasetServiceImpl.class);
         ReflectionTestUtils.setField(service, "baseMapper", mapper);
         ReflectionTestUtils.setField(service, "sourceDocumentMapper", sourceDocumentMapper);
+        ReflectionTestUtils.setField(service, "ragEvalDatasetService", ragEvalDatasetService);
     }
 
     @Test
@@ -68,6 +72,36 @@ class KnowledgeBaseServiceTest {
     void statusOnlyAcceptsZeroOrOne() {
         assertThrows(BusinessException.class, () -> service.updateStatus(7L, 2));
         verifyNoInteractions(mapper);
+    }
+
+    @Test
+    void statusChangeMarksRelatedEvaluationCasesForReview() {
+        KnowledgeBase knowledgeBase = new KnowledgeBase();
+        knowledgeBase.setId(7L);
+        knowledgeBase.setName("KB");
+        knowledgeBase.setDescription("Description");
+        knowledgeBase.setStatus(1);
+        when(mapper.selectById(7L)).thenReturn(knowledgeBase);
+        when(sourceDocumentMapper.selectCount(any())).thenReturn(0L);
+
+        service.updateStatus(7L, 0);
+
+        verify(ragEvalDatasetService).markCasesReviewNeededByKnowledgeBase(7L);
+    }
+
+    @Test
+    void routingMetadataChangeMarksRelatedEvaluationCasesForReview() {
+        KnowledgeBase knowledgeBase = new KnowledgeBase();
+        knowledgeBase.setId(7L);
+        knowledgeBase.setName("Old");
+        knowledgeBase.setDescription("Old description");
+        knowledgeBase.setStatus(1);
+        when(mapper.selectById(7L)).thenReturn(knowledgeBase);
+        when(sourceDocumentMapper.selectCount(any())).thenReturn(0L);
+
+        service.update(7L, dto("New", "New description"));
+
+        verify(ragEvalDatasetService).markCasesReviewNeededByKnowledgeBase(7L);
     }
 
     private KnowledgeBaseDTO dto(String name, String description) {

@@ -9,4 +9,6 @@ import org.apache.ibatis.annotations.Param;
 public interface RagEvalCaseMapper extends BaseMapper<RagEvalCase> {
 
     int markReviewNeededBySourceDocument(@Param("sourceDocId") String sourceDocId);
+
+    int markReviewNeededByKnowledgeBase(@Param("knowledgeBaseIdJson") String knowledgeBaseIdJson);
 }

@@ -14,6 +14,7 @@ public class RagEvalCaseVO {
     private String question;
     private String expectedAnswer;
     private String expectedRoute;
+    private String expectedKnowledgeBaseIds;
     private String expectedSourceDocIds;
     private String expectedChunkIds;
     private String category;

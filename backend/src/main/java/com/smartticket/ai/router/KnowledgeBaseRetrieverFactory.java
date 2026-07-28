@@ -13,6 +13,7 @@ import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder;
 import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -40,28 +41,33 @@ public class KnowledgeBaseRetrieverFactory {
     public List<ContentRetriever> create(Set<Long> knowledgeBaseIds) {
         Set<Long> immutableIds = Set.copyOf(knowledgeBaseIds);
         List<String> metadataIds = immutableIds.stream().map(String::valueOf).toList();
+        List<ContentRetriever> retrievers = new ArrayList<>(2);
 
-        ContentRetriever vector = EmbeddingStoreContentRetriever.builder()
-                .embeddingModel(embeddingModel)
-                .embeddingStore(embeddingStore)
-                .minScore(retrievalProperties.getVectorMinScore())
-                .maxResults(retrievalProperties.getVectorMaxResults())
-                .filter(MetadataFilterBuilder.metadataKey("knowledge_base_id").isIn(metadataIds))
-                .build();
-        ContentRetriever scopedVector = new LoggingContentRetriever(
-                "Vector",
-                new ReadyDocumentContentRetriever(vector, sourceDocumentMapper, immutableIds)
-        );
+        if (retrievalProperties.getStrategy().usesVector()) {
+            ContentRetriever vector = EmbeddingStoreContentRetriever.builder()
+                    .embeddingModel(embeddingModel)
+                    .embeddingStore(embeddingStore)
+                    .minScore(retrievalProperties.getVectorMinScore())
+                    .maxResults(retrievalProperties.getVectorMaxResults())
+                    .filter(MetadataFilterBuilder.metadataKey("knowledge_base_id").isIn(metadataIds))
+                    .build();
+            retrievers.add(new LoggingContentRetriever(
+                    "Vector",
+                    new ReadyDocumentContentRetriever(vector, sourceDocumentMapper, immutableIds)
+            ));
+        }
 
-        ContentRetriever bm25 = new ElasticsearchBm25ContentRetriever(
-                chunkIndexService,
-                retrievalProperties,
-                metadataIds
-        );
-        ContentRetriever scopedBm25 = new LoggingContentRetriever(
-                "BM25",
-                new ReadyDocumentContentRetriever(bm25, sourceDocumentMapper, immutableIds)
-        );
-        return List.of(scopedVector, scopedBm25);
+        if (retrievalProperties.getStrategy().usesBm25()) {
+            ContentRetriever bm25 = new ElasticsearchBm25ContentRetriever(
+                    chunkIndexService,
+                    retrievalProperties,
+                    metadataIds
+            );
+            retrievers.add(new LoggingContentRetriever(
+                    "BM25",
+                    new ReadyDocumentContentRetriever(bm25, sourceDocumentMapper, immutableIds)
+            ));
+        }
+        return List.copyOf(retrievers);
     }
 }

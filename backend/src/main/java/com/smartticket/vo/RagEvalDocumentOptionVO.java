@@ -11,6 +11,8 @@ public class RagEvalDocumentOptionVO {
 
     private String title;
 
+    private Long knowledgeBaseId;
+
     private String knowledgeBaseName;
 
     private Integer status;
