@@ -16,9 +16,7 @@ public class RagEvalValidationService {
 
     private static final Set<String> ROUTES = Set.of(
             RagEvaluationConstants.ROUTE_LOCAL_KB,
-            RagEvaluationConstants.ROUTE_WEB_SEARCH,
             RagEvaluationConstants.ROUTE_TICKET_ESCALATION,
-            RagEvaluationConstants.ROUTE_REFUSE,
             RagEvaluationConstants.ROUTE_NO_ANSWER
     );
 
@@ -52,7 +50,6 @@ public class RagEvalValidationService {
         if (!StringUtils.hasText(dto.getModelId())) {
             throw new BusinessException("评估运行必须指定模型");
         }
-        validateJsonObject(dto.getRetrievalConfigSnapshot(), "检索配置快照");
         validateJsonObject(dto.getEvaluatorConfigSnapshot(), "评估器配置快照");
     }
 

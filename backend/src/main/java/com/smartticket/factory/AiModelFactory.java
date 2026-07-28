@@ -3,6 +3,8 @@ package com.smartticket.factory;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.smartticket.entity.ModelConfig;
 import com.smartticket.mapper.ModelConfigMapper;
+import com.smartticket.ai.mock.MockStreamingChatModel;
+import com.smartticket.properties.BenchmarkMockProperties;
 import dev.langchain4j.http.client.spring.restclient.SpringRestClientBuilder;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
@@ -32,13 +34,15 @@ public class AiModelFactory {
     @Resource
     private ModelConfigMapper modelConfigMapper;
     @Resource
-    private OpenAiStreamingChatModel openAiStreamingChatModel;
+    private StreamingChatModel defaultStreamingChatModel;
+    @Resource
+    private BenchmarkMockProperties benchmarkMockProperties;
 
     private final Map<String, StreamingChatModel> modelMap = new ConcurrentHashMap<>();
 
     @PostConstruct
     public void initFromDB() {
-        modelMap.put(DEFAULT_MODEL_ID, openAiStreamingChatModel);
+        modelMap.put(DEFAULT_MODEL_ID, defaultStreamingChatModel);
         // 单个模型配置异常不应中断整个应用启动，逐个加载并跳过失败项
         modelConfigMapper.selectList(Wrappers.query(ModelConfig.class).eq("status", 1))
                 .forEach(config -> {
@@ -78,6 +82,7 @@ public class AiModelFactory {
                             .connectTimeout(Duration.ofSeconds(10))
                             .readTimeout(Duration.ofSeconds(60)))
                     .build();
+            case "mock" -> new MockStreamingChatModel(benchmarkMockProperties);
             default -> throw new IllegalArgumentException("暂不支持的模型类型: " + type);
         };
     }

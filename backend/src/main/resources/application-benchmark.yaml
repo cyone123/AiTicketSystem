@@ -1,0 +1,50 @@
+benchmark:
+  mock:
+    enabled: true
+    first-token-delay-ms: ${BENCHMARK_FIRST_TOKEN_DELAY_MS:80}
+    token-interval-ms: ${BENCHMARK_TOKEN_INTERVAL_MS:20}
+    token-count: ${BENCHMARK_TOKEN_COUNT:32}
+    failure-rate: ${BENCHMARK_FAILURE_RATE:0.0}
+    fail-after-tokens: ${BENCHMARK_FAIL_AFTER_TOKENS:0}
+    response-token-prefix: ${BENCHMARK_RESPONSE_TOKEN_PREFIX:mock-token-}
+    route-answer: ${BENCHMARK_ROUTE_ANSWER:LOCAL_KB}
+    transformed-query: ${BENCHMARK_TRANSFORMED_QUERY:benchmark-query}
+    embedding-dimension: ${BENCHMARK_EMBEDDING_DIMENSION:1024}
+    embedding-delay-ms: ${BENCHMARK_EMBEDDING_DELAY_MS:25}
+    seed: ${BENCHMARK_SEED:20260728}
+
+spring:
+  datasource:
+    url: ${BENCHMARK_MYSQL_URL:jdbc:mysql://localhost:3306/ai_ticket_benchmark}
+    username: ${BENCHMARK_MYSQL_USERNAME:root}
+    password: ${BENCHMARK_MYSQL_PASSWORD:password}
+  data:
+    redis:
+      database: ${BENCHMARK_REDIS_DATABASE:15}
+
+langchain4j:
+  open-ai:
+    streaming-chat-model:
+      api-key: benchmark-unused
+    chat-model:
+      api-key: benchmark-unused
+    embedding-model:
+      api-key: benchmark-unused
+
+embedding-store:
+  host: ${BENCHMARK_PGVECTOR_HOST:localhost}
+  port: ${BENCHMARK_PGVECTOR_PORT:5432}
+  database: ${BENCHMARK_PGVECTOR_DATABASE:postgres}
+  user: ${BENCHMARK_PGVECTOR_USER:postgres}
+  password: ${BENCHMARK_PGVECTOR_PASSWORD:password}
+  dimension: ${BENCHMARK_EMBEDDING_DIMENSION:1024}
+  table: ${BENCHMARK_PGVECTOR_TABLE:handbook_benchmark}
+
+rag:
+  elasticsearch:
+    enabled: ${BENCHMARK_ELASTICSEARCH_ENABLED:false}
+    index-name: ${BENCHMARK_ELASTICSEARCH_INDEX:smartticket-rag-chunks-benchmark}
+  hybrid:
+    strategy: ${BENCHMARK_RETRIEVAL_STRATEGY:VECTOR_ONLY}
+  reranker:
+    enabled: false

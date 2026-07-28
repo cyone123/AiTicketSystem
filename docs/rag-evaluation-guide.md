@@ -167,12 +167,13 @@ POST /api/rag-evaluation/runs
   "name": "baseline-qwen-max",
   "modelId": "default",
   "promptSnapshot": "<当前系统提示词全文，留档用>",
-  "retrievalConfigSnapshot": "{\"fusion\":\"rrf\",\"rerank\":\"cohere\",\"k\":5}",
   "baselineRunId": null
 }
 ```
 
-运行落库为 `PENDING`，并冻结当时的 `dataset_version`。注意：**两个 snapshot 字段是留档，不会改变后端实际行为**；实际检索/Prompt 以后端当前生效配置为准。
+运行落库为 `PENDING`，并冻结当时的 `dataset_version`。`retrievalConfigSnapshot`
+由服务端根据当前实际配置自动生成，并在 Worker 领取时再次刷新；客户端传入的同名字段不会被采信。
+`evaluatorConfigSnapshot` 仍由 Worker 在完成运行时记录实际裁判配置。
 
 ### 步骤 3：启动 Worker 执行
 
@@ -323,7 +324,9 @@ python -m rag_eval_worker.report --baseline baseline-run.json --candidate candid
 ### 5.1 总原则
 
 - **单变量**：一次只改一个策略维度，其余（数据集版本、被评模型、系统 Prompt、裁判配置）全部固定，跑 baseline 与 candidate 各一个 run，用 `runs/compare` 看差异。
-- **策略切换发生在后端**：`evaluate` 复用后端当前生效的 `RetrievalAugmentor` 与激活的系统提示词（`system_prompt.status=1`）。改检索策略 = 改 `RagConfiguration` / `application.yaml` 后重启后端；改动内容写进 run 的 `retrievalConfigSnapshot` 留档。
+- **策略切换发生在后端**：通过 `rag.hybrid.strategy` 在 `VECTOR_ONLY`、`BM25_ONLY`、
+  `HYBRID_RRF`、`HYBRID_RERANK` 之间切换并重启后端；服务端自动把实际参数、通道启用状态
+  与配置不一致警告写入 run 的 `retrievalConfigSnapshot`。
 - **先看确定性指标，再看 judge 指标**：确定性指标零成本、可复算、无裁判噪声；judge 指标每样例都是一次 LLM 调用，且带随机性（同一 run 复跑允许 ±0.05 级别抖动，differences 小于这个量级不要下结论）。
 
 ### 5.2 策略 × 指标验证矩阵

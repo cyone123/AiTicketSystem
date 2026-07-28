@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.smartticket.constant.RagEvaluationConstants;
+import com.smartticket.ai.config.RetrievalConfigSnapshotProvider;
 import com.smartticket.dto.*;
 import com.smartticket.entity.RagEvalCase;
 import com.smartticket.entity.RagEvalCaseResult;
@@ -44,6 +45,8 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
     private RagEvalCaseResultMapper resultMapper;
     @Resource
     private RagEvalValidationService validationService;
+    @Resource
+    private RetrievalConfigSnapshotProvider retrievalConfigSnapshotProvider;
 
     @Override
     public RagEvalRunVO createRun(RagEvalRunCreateDTO dto) {
@@ -60,7 +63,8 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
         run.setStatus(RagEvaluationConstants.RUN_PENDING);
         run.setModelId(dto.getModelId());
         run.setPromptSnapshot(dto.getPromptSnapshot());
-        run.setRetrievalConfigSnapshot(dto.getRetrievalConfigSnapshot());
+        // 检索快照必须来自服务端实际生效配置，不能信任客户端手工声明。
+        run.setRetrievalConfigSnapshot(retrievalConfigSnapshotProvider.currentSnapshot());
         run.setEvaluatorConfigSnapshot(dto.getEvaluatorConfigSnapshot());
         run.setBaselineRunId(dto.getBaselineRunId());
         run.setCreateTime(now);
@@ -84,7 +88,12 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
         if (updated != 1) {
             return null;
         }
-        return RagEvalConverters.runVO(runMapper.selectById(run.getId()));
+        RagEvalRun claimed = runMapper.selectById(run.getId());
+        // Worker 真正开始执行时再刷新一次，防止排队期间服务配置发生变化。
+        claimed.setRetrievalConfigSnapshot(retrievalConfigSnapshotProvider.currentSnapshot());
+        claimed.setUpdateTime(LocalDateTime.now());
+        runMapper.updateById(claimed);
+        return RagEvalConverters.runVO(claimed);
     }
 
     @Override

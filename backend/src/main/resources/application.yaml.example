@@ -82,6 +82,7 @@ rag:
     timeout-seconds: 5
     analyzer: standard
   hybrid:
+    strategy: ${RAG_RETRIEVAL_STRATEGY:VECTOR_ONLY}
     vector-max-results: 8
     vector-min-score: 0.0
     bm25-max-results: 8

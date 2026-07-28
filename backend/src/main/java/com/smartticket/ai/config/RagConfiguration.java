@@ -5,12 +5,20 @@ import com.zaxxer.hikari.HikariDataSource;
 import com.smartticket.properties.EmbeddingStoreProperties;
 import com.smartticket.ai.aggregator.ResilientContentAggregator;
 import com.smartticket.ai.aggregator.RrfContentAggregator;
+import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
+import com.smartticket.ai.retriever.ElasticsearchBm25ContentRetriever;
+import com.smartticket.ai.retriever.LoggingContentRetriever;
+import com.smartticket.ai.retriever.ReadyDocumentContentRetriever;
+import com.smartticket.ai.trace.RagTraceCollector;
+import com.smartticket.ai.trace.RagTraceContext;
+import com.smartticket.constant.RagEvaluationConstants;
+import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.HybridRetrievalProperties;
 import com.smartticket.properties.RerankerProperties;
 import dev.langchain4j.model.cohere.CohereScoringModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.input.PromptTemplate;
-import dev.langchain4j.model.openai.OpenAiChatModel;
+import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.scoring.ScoringModel;
 import dev.langchain4j.rag.DefaultRetrievalAugmentor;
 import dev.langchain4j.rag.RetrievalAugmentor;
@@ -19,6 +27,7 @@ import dev.langchain4j.rag.content.aggregator.ReRankingContentAggregator;
 import dev.langchain4j.rag.content.injector.ContentInjector;
 import dev.langchain4j.rag.content.injector.DefaultContentInjector;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
+import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever;
 import dev.langchain4j.rag.content.retriever.WebSearchContentRetriever;
 import dev.langchain4j.rag.query.router.DefaultQueryRouter;
 import dev.langchain4j.rag.query.router.QueryRouter;
@@ -32,6 +41,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.util.StringUtils;
 
+import java.util.*;
+
 @Slf4j
 @Configuration
 public class RagConfiguration {
@@ -42,7 +53,7 @@ public class RagConfiguration {
     @Resource
     private EmbeddingStoreProperties storeProperties;
     @Resource
-    private OpenAiChatModel chatModel;
+    private ChatModel chatModel;
     @Resource
     private HybridRetrievalProperties hybridRetrievalProperties;
     @Resource
@@ -80,6 +91,28 @@ public class RagConfiguration {
                 .build();
     }
 
+    @Bean("vectorContentRetriever")
+    public ContentRetriever vectorContentRetriever(PgVectorEmbeddingStore embeddingStore,
+                                                   SourceDocumentMapper sourceDocumentMapper) {
+        ContentRetriever retriever = EmbeddingStoreContentRetriever.builder()
+                .embeddingModel(embeddingModel)
+                .embeddingStore(embeddingStore)
+                .minScore(hybridRetrievalProperties.getVectorMinScore())
+                .maxResults(hybridRetrievalProperties.getVectorMaxResults())
+                .build();
+        return new LoggingContentRetriever("Vector", new ReadyDocumentContentRetriever(retriever, sourceDocumentMapper));
+    }
+
+    @Bean("bm25ContentRetriever")
+    public ContentRetriever bm25ContentRetriever(ElasticsearchChunkIndexService chunkIndexService,
+                                                 SourceDocumentMapper sourceDocumentMapper) {
+        return new LoggingContentRetriever("BM25",
+                new ReadyDocumentContentRetriever(
+                        new ElasticsearchBm25ContentRetriever(chunkIndexService, hybridRetrievalProperties),
+                        sourceDocumentMapper
+                ));
+    }
+
     @Bean
     public ContentRetriever webSearchContentRetriever() {
         SearchApiWebSearchEngine webSearchEngine = SearchApiWebSearchEngine.builder().apiKey("yK8AaDSyWpzSDzfAuTSE2m9a").engine("bing").build();
@@ -94,7 +127,8 @@ public class RagConfiguration {
         );
 
         ContentAggregator rerankingAggregator = null;
-        if (rerankerProperties.isEnabled()) {
+        if (hybridRetrievalProperties.getStrategy().usesReranker()
+                && rerankerProperties.isEnabled()) {
             if (!"cohere".equalsIgnoreCase(rerankerProperties.getProvider())) {
                 log.warn("Unsupported reranker provider: {}", rerankerProperties.getProvider());
             } else if (!StringUtils.hasText(rerankerProperties.getApiKey())) {
@@ -107,8 +141,12 @@ public class RagConfiguration {
                 rerankingAggregator = ReRankingContentAggregator.builder()
                         .scoringModel(scoringModel)
                         .minScore(rerankerProperties.getMinScore())
+                        .maxResults(hybridRetrievalProperties.getFinalMaxResults())
                         .build();
             }
+        } else if (hybridRetrievalProperties.getStrategy().usesReranker()) {
+            log.warn("Retrieval strategy HYBRID_RERANK requested but rag.reranker.enabled=false; "
+                    + "effective reranker is disabled");
         }
 
         return new ResilientContentAggregator(rrfAggregator, rerankingAggregator, hybridRetrievalProperties);

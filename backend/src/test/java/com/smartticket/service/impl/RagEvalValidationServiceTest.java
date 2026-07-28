@@ -39,6 +39,15 @@ class RagEvalValidationServiceTest {
     }
 
     @Test
+    void rejectsRouteThatCurrentEvaluationPipelineCannotProduce() {
+        RagEvalCaseDTO dto = new RagEvalCaseDTO();
+        dto.setDatasetId(1L);
+        dto.setQuestion("question");
+        dto.setExpectedRoute("WEB_SEARCH");
+        assertThrows(BusinessException.class, () -> validationService.validateCase(dto));
+    }
+
+    @Test
     void validatesRunSnapshots() {
         RagEvalRunCreateDTO dto = new RagEvalRunCreateDTO();
         dto.setDatasetId(1L);

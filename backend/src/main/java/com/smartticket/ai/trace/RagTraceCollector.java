@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartticket.vo.RagEvalContextVO;
 import dev.langchain4j.rag.content.Content;
+import dev.langchain4j.rag.content.ContentMetadata;
 import lombok.Data;
 import org.springframework.util.StringUtils;
 
@@ -84,6 +85,20 @@ public class RagTraceCollector {
             String chunkId = chunkKey(content);
             finalChunkIds.add(chunkId);
             finalContexts.add(contextVO(i + 1, content, chunkId, "FINAL"));
+        }
+    }
+
+    /**
+     * 记录重排后真正入选上下文的分数。分数由 LangChain4j 的重排聚合器写入 Content metadata，
+     * 此处只读取结果，不会额外调用一次外部 ReRank API。
+     */
+    public void recordRerankScores(List<Content> contents) {
+        rerankScores.clear();
+        for (Content content : contents) {
+            Object score = content.metadata().get(ContentMetadata.RERANKED_SCORE);
+            if (score instanceof Number number) {
+                rerankScores.put(chunkKey(content), number.doubleValue());
+            }
         }
     }
 

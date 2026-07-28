@@ -8,6 +8,7 @@ import com.smartticket.entity.ModelConfig;
 import com.smartticket.factory.AiModelFactory;
 import com.smartticket.mapper.ModelConfigMapper;
 import com.smartticket.properties.DefaultModelProperties;
+import com.smartticket.properties.BenchmarkMockProperties;
 import com.smartticket.service.IModelConfigService;
 import com.smartticket.vo.ModelDetailVO;
 import com.smartticket.vo.ModelVO;
@@ -28,6 +29,8 @@ public class ModelConfigServiceImpl extends ServiceImpl<ModelConfigMapper, Model
     private DefaultModelProperties defaultModelProperties;
     @Resource
     private AiModelFactory aiModelFactory;
+    @Resource
+    private BenchmarkMockProperties benchmarkMockProperties;
     @Resource
     private ModelConfigMapper modelConfigMapper;
 
@@ -112,11 +115,12 @@ public class ModelConfigServiceImpl extends ServiceImpl<ModelConfigMapper, Model
 
     @Override
     public ModelVO getDefaultModel() {
+        boolean benchmarkMock = benchmarkMockProperties.isEnabled();
         return ModelVO.builder()
                 .modelId("default")
-                .modelName(defaultModelProperties.getModelName())
+                .modelName(benchmarkMock ? "benchmark-mock" : defaultModelProperties.getModelName())
                 .status(1)
-                .type("openai")
+                .type(benchmarkMock ? "mock" : "openai")
                 .build();
     }
 

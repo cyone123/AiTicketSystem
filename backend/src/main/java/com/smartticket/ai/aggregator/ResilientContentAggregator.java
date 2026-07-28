@@ -31,6 +31,7 @@ public class ResilientContentAggregator implements ContentAggregator {
     public List<Content> aggregate(Map<Query, Collection<List<Content>>> queryToContents) {
         List<Content> fallback = fallbackAggregator.aggregate(queryToContents);
         if (rerankingAggregator == null || fallback.isEmpty()) {
+            recordRerankScores(List.of());
             recordFinal(fallback);
             return fallback;
         }
@@ -40,12 +41,14 @@ public class ResilientContentAggregator implements ContentAggregator {
             List<Content> selected = reranked.stream()
                     .limit(properties.getFinalMaxResults())
                     .toList();
+            recordRerankScores(selected);
             recordFinal(selected);
             log.info("Reranker selected {} final candidates", selected.size());
             return selected;
         } catch (Exception e) {
             if (properties.getRerankerFailureMode() == HybridRetrievalProperties.FailureMode.DEGRADE) {
                 log.warn("Reranker failed, falling back to RRF fused candidates: {}", e.toString());
+                recordRerankScores(List.of());
                 recordFinal(fallback);
                 return fallback;
             }
@@ -57,6 +60,13 @@ public class ResilientContentAggregator implements ContentAggregator {
         RagTraceCollector collector = RagTraceContext.current();
         if (collector != null) {
             collector.recordFinalChunks(contents);
+        }
+    }
+
+    private void recordRerankScores(List<Content> contents) {
+        RagTraceCollector collector = RagTraceContext.current();
+        if (collector != null) {
+            collector.recordRerankScores(contents);
         }
     }
 }
