@@ -42,7 +42,7 @@ public class RagTraceCollector {
     private final List<RagEvalContextVO> finalContexts = new ArrayList<>();
     private final Map<String, Object> rerankScores = new LinkedHashMap<>();
 
-    public void recordRetrieverHits(String retrieverName, String query, List<Content> contents) {
+    public synchronized void recordRetrieverHits(String retrieverName, String query, List<Content> contents) {
         if (StringUtils.hasText(query)) {
             transformedQuery = query;
         }
@@ -61,7 +61,7 @@ public class RagTraceCollector {
         }
     }
 
-    public void recordFusedHits(List<Content> contents) {
+    public synchronized void recordFusedHits(List<Content> contents) {
         fusedHits.clear();
         finalChunkIds.clear();
         finalContexts.clear();
@@ -77,7 +77,7 @@ public class RagTraceCollector {
         }
     }
 
-    public void recordFinalChunks(List<Content> contents) {
+    public synchronized void recordFinalChunks(List<Content> contents) {
         finalChunkIds.clear();
         finalContexts.clear();
         for (int i = 0; i < contents.size(); i++) {
@@ -92,7 +92,7 @@ public class RagTraceCollector {
      * 记录重排后真正入选上下文的分数。分数由 LangChain4j 的重排聚合器写入 Content metadata，
      * 此处只读取结果，不会额外调用一次外部 ReRank API。
      */
-    public void recordRerankScores(List<Content> contents) {
+    public synchronized void recordRerankScores(List<Content> contents) {
         rerankScores.clear();
         for (Content content : contents) {
             Object score = content.metadata().get(ContentMetadata.RERANKED_SCORE);
@@ -102,23 +102,23 @@ public class RagTraceCollector {
         }
     }
 
-    public String vectorHitsJson() {
+    public synchronized String vectorHitsJson() {
         return toJson(vectorHits);
     }
 
-    public String bm25HitsJson() {
+    public synchronized String bm25HitsJson() {
         return toJson(bm25Hits);
     }
 
-    public String fusedHitsJson() {
+    public synchronized String fusedHitsJson() {
         return toJson(fusedHits);
     }
 
-    public String finalChunkIdsJson() {
+    public synchronized String finalChunkIdsJson() {
         return toJson(finalChunkIds);
     }
 
-    public String rerankScoresJson() {
+    public synchronized String rerankScoresJson() {
         return toJson(rerankScores);
     }
 
@@ -126,11 +126,10 @@ public class RagTraceCollector {
         return toJson(selectedKnowledgeBaseIds);
     }
 
-    public String retrievedChunkIdsJson() {
-        List<String> ids = new ArrayList<>();
-        vectorHits.forEach(hit -> ids.add(String.valueOf(hit.get("chunkId"))));
-        bm25Hits.forEach(hit -> ids.add(String.valueOf(hit.get("chunkId"))));
-        return toJson(ids);
+    public synchronized String retrievedChunkIdsJson() {
+        return toJson(fusedHits.stream()
+                .map(hit -> String.valueOf(hit.get("chunkId")))
+                .toList());
     }
 
     private String normalizedRetrieverName(String retrieverName) {

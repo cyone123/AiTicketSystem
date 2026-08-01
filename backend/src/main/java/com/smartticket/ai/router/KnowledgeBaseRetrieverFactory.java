@@ -4,6 +4,7 @@ import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
 import com.smartticket.ai.retriever.ElasticsearchBm25ContentRetriever;
 import com.smartticket.ai.retriever.LoggingContentRetriever;
 import com.smartticket.ai.retriever.ReadyDocumentContentRetriever;
+import com.smartticket.ai.trace.RagTraceCollector;
 import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.HybridRetrievalProperties;
 import dev.langchain4j.model.embedding.EmbeddingModel;
@@ -38,7 +39,7 @@ public class KnowledgeBaseRetrieverFactory {
         this.sourceDocumentMapper = sourceDocumentMapper;
     }
 
-    public List<ContentRetriever> create(Set<Long> knowledgeBaseIds) {
+    public List<ContentRetriever> create(Set<Long> knowledgeBaseIds, RagTraceCollector collector) {
         Set<Long> immutableIds = Set.copyOf(knowledgeBaseIds);
         List<String> metadataIds = immutableIds.stream().map(String::valueOf).toList();
         List<ContentRetriever> retrievers = new ArrayList<>(2);
@@ -53,7 +54,8 @@ public class KnowledgeBaseRetrieverFactory {
                     .build();
             retrievers.add(new LoggingContentRetriever(
                     "Vector",
-                    new ReadyDocumentContentRetriever(vector, sourceDocumentMapper, immutableIds)
+                    new ReadyDocumentContentRetriever(vector, sourceDocumentMapper, immutableIds),
+                    collector
             ));
         }
 
@@ -65,7 +67,8 @@ public class KnowledgeBaseRetrieverFactory {
             );
             retrievers.add(new LoggingContentRetriever(
                     "BM25",
-                    new ReadyDocumentContentRetriever(bm25, sourceDocumentMapper, immutableIds)
+                    new ReadyDocumentContentRetriever(bm25, sourceDocumentMapper, immutableIds),
+                    collector
             ));
         }
         return List.copyOf(retrievers);

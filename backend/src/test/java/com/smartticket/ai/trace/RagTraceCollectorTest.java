@@ -33,6 +33,20 @@ class RagTraceCollectorTest {
     }
 
     @Test
+    void retrievedChunkIdsFollowFusedRankingInsteadOfRawRetrieverHits() {
+        RagTraceCollector collector = new RagTraceCollector();
+        Content vectorOnly = content("1", "0", "vector only");
+        Content fusedFirst = content("2", "0", "fused first");
+        Content fusedSecond = content("3", "0", "fused second");
+
+        collector.recordRetrieverHits("Vector", "query", List.of(vectorOnly, fusedSecond));
+        collector.recordRetrieverHits("BM25", "query", List.of(fusedFirst));
+        collector.recordFusedHits(List.of(fusedFirst, fusedSecond));
+
+        assertEquals("[\"2:0\",\"3:0\"]", collector.retrievedChunkIdsJson());
+    }
+
+    @Test
     void recordsRerankScoreByStableChunkIdentifier() {
         RagTraceCollector collector = new RagTraceCollector();
         Content content = Content.from(
@@ -46,5 +60,12 @@ class RagTraceCollectorTest {
         collector.recordRerankScores(List.of(content));
 
         assertEquals("{\"21:4\":0.875}", collector.rerankScoresJson());
+    }
+
+    private Content content(String sourceDocumentId, String chunkIndex, String text) {
+        return Content.from(TextSegment.from(text, Metadata.from(Map.of(
+                "source_doc_id", sourceDocumentId,
+                "chunk_index", chunkIndex
+        ))));
     }
 }

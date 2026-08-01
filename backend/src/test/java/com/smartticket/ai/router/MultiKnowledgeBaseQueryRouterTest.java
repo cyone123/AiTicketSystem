@@ -51,15 +51,15 @@ class MultiKnowledgeBaseQueryRouterTest {
         ));
         ContentRetriever vector = query -> List.of();
         ContentRetriever bm25 = query -> List.of();
-        when(retrieverFactory.create(Set.of(1L, 2L))).thenReturn(List.of(vector, bm25));
         RagTraceCollector trace = RagTraceContext.start();
+        when(retrieverFactory.create(Set.of(1L, 2L), trace)).thenReturn(List.of(vector, bm25));
 
         Collection<ContentRetriever> routed = router.route(Query.from("question"));
 
         assertEquals(2, routed.size());
         assertEquals(RagEvaluationConstants.ROUTE_LOCAL_KB, trace.getRouteDecision());
         assertEquals(Set.of(1L, 2L), Set.copyOf(trace.getSelectedKnowledgeBaseIds()));
-        verify(retrieverFactory).create(Set.of(1L, 2L));
+        verify(retrieverFactory).create(Set.of(1L, 2L), trace);
     }
 
     @Test

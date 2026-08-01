@@ -47,7 +47,7 @@ class KnowledgeBaseRetrieverFactoryTest {
                 properties,
                 mock(SourceDocumentMapper.class)
         );
-        return factory.create(Set.of(1L)).stream()
+        return factory.create(Set.of(1L), null).stream()
                 .map(this::retrieverName)
                 .toList();
     }

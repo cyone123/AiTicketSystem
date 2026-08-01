@@ -118,7 +118,7 @@ public class MultiKnowledgeBaseQueryRouter implements QueryRouter {
                 collector.setSelectedKnowledgeBaseIds(List.copyOf(selectedIds));
             }
             log.info("Knowledge-base route accepted: ids={}, reason={}", selectedIds, decision.getReason());
-            return retrieverFactory.create(selectedIds);
+            return retrieverFactory.create(selectedIds, collector);
         } catch (JsonProcessingException e) {
             return routingFailure("router returned invalid JSON", e);
         } catch (RuntimeException e) {
