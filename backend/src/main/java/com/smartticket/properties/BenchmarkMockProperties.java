@@ -5,7 +5,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 可复现压测所用的本地 Mock 模型参数。
@@ -32,4 +34,23 @@ public class BenchmarkMockProperties {
     private int embeddingDimension = 1024;
     private long embeddingDelayMs = 25;
     private long seed = 20260728L;
+
+    /**
+     * 流式模型的按 modelId 覆盖项。未配置的字段继承上面的全局默认值，但每个 modelId
+     * 仍会拥有独立的运行期策略快照与请求序列。
+     */
+    private Map<String, StreamingModel> models = new LinkedHashMap<>();
+
+    @Data
+    public static class StreamingModel {
+        private Long firstTokenDelayMs;
+        private Long tokenIntervalMs;
+        private Integer tokenCount;
+        private Double failureRate;
+        private Integer failAfterTokens;
+        private Long additionalDelayMs;
+        private Boolean hang;
+        private String responseTokenPrefix;
+        private Long seed;
+    }
 }

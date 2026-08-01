@@ -121,9 +121,10 @@ public class RagConfiguration {
 
     @Bean
     public ContentAggregator contentAggregator() {
+        hybridRetrievalProperties.validateCandidatePool();
         ContentAggregator rrfAggregator = new RrfContentAggregator(
                 hybridRetrievalProperties.getRrfK(),
-                hybridRetrievalProperties.getFinalMaxResults()
+                hybridRetrievalProperties.getFusionCandidateMaxResults()
         );
 
         ContentAggregator rerankingAggregator = null;

@@ -18,7 +18,13 @@
 1. Configure `rag.reranker.enabled: true`.
 2. Set `rag.reranker.provider: cohere`.
 3. Provide `rag.reranker.api-key` through an environment variable or external configuration.
-4. Tune `rag.hybrid.final-max-results` and `rag.reranker.min-score` after observing retrieval quality and latency.
+4. Set `rag.hybrid.fusion-candidate-max-results` for the RRF candidate pool (default `12`) and
+   `rag.hybrid.final-max-results` for the final injected context (default `5`). The candidate pool
+   must be greater than or equal to the final result limit.
+5. Tune the candidate pool, final result limit, and `rag.reranker.min-score` after observing retrieval quality and latency.
+
+The reranker only receives the RRF candidate pool. If reranking is disabled or fails in `DEGRADE`
+mode, the first `final-max-results` RRF candidates are injected directly.
 
 ## Rollback
 

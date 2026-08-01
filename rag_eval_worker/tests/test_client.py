@@ -41,3 +41,32 @@ def test_backend_error_on_code_zero(monkeypatch):
     client = BackendClient(WorkerConfig())
     with pytest.raises(BackendError):
         client.claim_run()
+
+
+def test_evaluate_case_sends_claimed_run_prompt_snapshot(monkeypatch):
+    calls = []
+
+    def fake_request(method, url, headers, timeout, **kwargs):
+        calls.append((method, url, kwargs))
+        return FakeResponse({"code": 1, "data": {"answer": "ok"}})
+
+    monkeypatch.setattr("requests.request", fake_request)
+    client = BackendClient(WorkerConfig(backend_url="http://backend"))
+
+    result = client.evaluate_case(
+        {"id": 11, "question": "question"},
+        "model-a",
+        7,
+        "frozen prompt",
+    )
+
+    assert result["answer"] == "ok"
+    assert calls[0][0] == "POST"
+    assert calls[0][1] == "http://backend/rag-evaluation/worker/evaluate"
+    assert calls[0][2]["json"] == {
+        "runId": 7,
+        "caseId": 11,
+        "question": "question",
+        "modelId": "model-a",
+        "systemPrompt": "frozen prompt",
+    }

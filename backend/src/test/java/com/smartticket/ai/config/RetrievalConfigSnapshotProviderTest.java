@@ -53,6 +53,7 @@ class RetrievalConfigSnapshotProviderTest {
         JsonNode json = objectMapper.readTree(snapshot);
 
         assertEquals("HYBRID_RERANK", json.get("strategy").asText());
+        assertEquals(12, json.get("fusionCandidateMaxResults").asInt());
         assertFalse(json.get("bm25Active").asBoolean());
         assertFalse(json.get("rerankerActive").asBoolean());
         assertEquals(2, json.get("warnings").size());

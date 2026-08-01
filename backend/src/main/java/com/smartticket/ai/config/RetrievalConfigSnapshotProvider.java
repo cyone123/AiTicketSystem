@@ -66,6 +66,7 @@ public class RetrievalConfigSnapshotProvider {
         snapshot.put("vectorMaxResults", hybrid.getVectorMaxResults());
         snapshot.put("vectorMinScore", hybrid.getVectorMinScore());
         snapshot.put("bm25MaxResults", hybrid.getBm25MaxResults());
+        snapshot.put("fusionCandidateMaxResults", hybrid.getFusionCandidateMaxResults());
         snapshot.put("finalMaxResults", hybrid.getFinalMaxResults());
         snapshot.put("rrfK", hybrid.getRrfK());
         snapshot.put("elasticsearchFailureMode", hybrid.getElasticsearchFailureMode().name());

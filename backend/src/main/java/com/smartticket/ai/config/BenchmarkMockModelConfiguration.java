@@ -3,6 +3,8 @@ package com.smartticket.ai.config;
 import com.smartticket.ai.mock.MockChatModel;
 import com.smartticket.ai.mock.MockEmbeddingModel;
 import com.smartticket.ai.mock.MockStreamingChatModel;
+import com.smartticket.ai.mock.MockModelFaultRegistry;
+import com.smartticket.factory.AiModelFactory;
 import com.smartticket.properties.BenchmarkMockProperties;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
@@ -24,8 +26,8 @@ public class BenchmarkMockModelConfiguration {
 
     @Bean
     @Primary
-    StreamingChatModel benchmarkStreamingChatModel(BenchmarkMockProperties properties) {
-        return new MockStreamingChatModel(properties);
+    StreamingChatModel benchmarkStreamingChatModel(MockModelFaultRegistry faultRegistry) {
+        return new MockStreamingChatModel(AiModelFactory.DEFAULT_MODEL_ID, faultRegistry);
     }
 
     @Bean

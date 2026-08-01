@@ -36,7 +36,7 @@ class RrfContentAggregatorTest {
     }
 
     @Test
-    void aggregateLimitsFinalResults() {
+    void aggregateLimitsFusionCandidatePool() {
         RrfContentAggregator aggregator = new RrfContentAggregator(60, 1);
 
         List<Content> result = aggregator.aggregate(Map.of(

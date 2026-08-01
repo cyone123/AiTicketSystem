@@ -49,7 +49,7 @@ $env:RAGAS_EMBEDDING_MODEL="text-embedding-v4"
 .\.venv\Scripts\python.exe -m rag_eval_worker.worker --once
 ```
 
-The admin dashboard creates a pending evaluation run. This worker claims that run, calls the backend structured evaluation endpoint, computes deterministic metrics plus RAGAS judge metrics, publishes results, and completes the run. No extra manual Python scoring step is needed after the worker is running.
+The admin dashboard creates a pending evaluation run and freezes its system prompt. This worker claims that run and sends the claimed `runId` and `promptSnapshot` with every structured evaluation request. The backend verifies the snapshot against the persisted run before evaluating, so changing the active system prompt cannot affect an in-flight run. The worker then computes deterministic metrics plus RAGAS judge metrics, publishes results, and completes the run. No extra manual Python scoring step is needed after the worker is running.
 
 ## Tests
 

@@ -172,7 +172,8 @@ public class RagEvaluationController {
     public Result<RagEvalStructuredResponseVO> workerEvaluate(@RequestHeader("X-RAG-EVAL-WORKER-TOKEN") String token,
                                                               @RequestBody RagEvalEvaluateDTO dto) {
         accessService.requireWorkerToken(token);
-        return Result.success(evaluateInternal(dto));
+        String frozenPrompt = runService.executionPromptSnapshot(dto.getRunId(), dto.getSystemPrompt());
+        return Result.success(evaluateInternal(dto, frozenPrompt));
     }
 
     @Operation(summary = "Worker发布单条结果")
@@ -206,6 +207,10 @@ public class RagEvaluationController {
     private RagEvalStructuredResponseVO evaluateInternal(RagEvalEvaluateDTO dto) {
         SystemPrompt activePrompt = systemPromptService.query().eq("status", 1).one();
         String prompt = dto.getSystemPrompt() == null ? activePrompt.getContent() : dto.getSystemPrompt();
-        return mainAiService.evaluateStructured(dto.getQuestion(), prompt, dto.getModelId(), retrievalAugmentor);
+        return evaluateInternal(dto, prompt);
+    }
+
+    private RagEvalStructuredResponseVO evaluateInternal(RagEvalEvaluateDTO dto, String systemPrompt) {
+        return mainAiService.evaluateStructured(dto.getQuestion(), systemPrompt, dto.getModelId(), retrievalAugmentor);
     }
 }

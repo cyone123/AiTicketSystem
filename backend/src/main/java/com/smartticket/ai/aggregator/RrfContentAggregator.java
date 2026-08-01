@@ -18,11 +18,11 @@ import java.util.Map;
 public class RrfContentAggregator implements ContentAggregator {
 
     private final int rrfK;
-    private final int maxResults;
+    private final int candidatePoolSize;
 
-    public RrfContentAggregator(int rrfK, int maxResults) {
+    public RrfContentAggregator(int rrfK, int candidatePoolSize) {
         this.rrfK = rrfK;
-        this.maxResults = maxResults;
+        this.candidatePoolSize = candidatePoolSize;
     }
 
     @Override
@@ -48,7 +48,7 @@ public class RrfContentAggregator implements ContentAggregator {
 
         List<Content> fused = rankedByChunk.values().stream()
                 .sorted(Comparator.comparingDouble(RankedContent::score).reversed())
-                .limit(maxResults)
+                .limit(candidatePoolSize)
                 .map(RankedContent::content)
                 .toList();
 
@@ -56,7 +56,7 @@ public class RrfContentAggregator implements ContentAggregator {
         if (collector != null) {
             collector.recordFusedHits(fused);
         }
-        log.info("RRF fused {} unique candidates into {} final candidates",
+        log.info("RRF fused {} unique candidates into a {}-item candidate pool",
                 rankedByChunk.size(), fused.size());
         log.debug("RRF selected chunk ids: {}", selectedChunkIds(fused));
         return fused;

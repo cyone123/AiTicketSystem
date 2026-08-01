@@ -1,6 +1,7 @@
 package com.smartticket.factory;
 
 import com.smartticket.ai.mock.MockStreamingChatModel;
+import com.smartticket.ai.mock.MockModelFaultRegistry;
 import com.smartticket.entity.ModelConfig;
 import com.smartticket.properties.BenchmarkMockProperties;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,8 @@ class AiModelFactoryMockProviderTest {
     @Test
     void buildsMockProviderWithoutNetworkConfiguration() {
         AiModelFactory factory = new AiModelFactory();
-        ReflectionTestUtils.setField(factory, "benchmarkMockProperties", new BenchmarkMockProperties());
+        BenchmarkMockProperties properties = new BenchmarkMockProperties();
+        ReflectionTestUtils.setField(factory, "mockModelFaultRegistry", new MockModelFaultRegistry(properties));
         ModelConfig config = new ModelConfig();
         config.setModelId("fault-injection");
         config.setType("mock");

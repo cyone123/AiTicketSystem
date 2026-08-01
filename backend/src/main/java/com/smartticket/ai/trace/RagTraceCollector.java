@@ -63,8 +63,7 @@ public class RagTraceCollector {
 
     public synchronized void recordFusedHits(List<Content> contents) {
         fusedHits.clear();
-        finalChunkIds.clear();
-        finalContexts.clear();
+        retrievedContexts.clear();
         for (int i = 0; i < contents.size(); i++) {
             Content content = contents.get(i);
             String chunkId = chunkKey(content);
@@ -72,8 +71,7 @@ public class RagTraceCollector {
             hit.put("rank", i + 1);
             hit.put("chunkId", chunkId);
             fusedHits.add(hit);
-            finalChunkIds.add(chunkId);
-            finalContexts.add(contextVO(i + 1, content, chunkId, "FINAL"));
+            retrievedContexts.add(contextVO(i + 1, content, chunkId, "RRF"));
         }
     }
 

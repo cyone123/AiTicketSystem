@@ -5,6 +5,7 @@ import lombok.Data;
 @Data
 public class RagEvalEvaluateDTO {
 
+    private Long runId;
     private Long caseId;
     private String question;
     private String systemPrompt;

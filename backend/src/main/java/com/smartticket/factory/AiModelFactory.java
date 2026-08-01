@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.smartticket.entity.ModelConfig;
 import com.smartticket.mapper.ModelConfigMapper;
 import com.smartticket.ai.mock.MockStreamingChatModel;
-import com.smartticket.properties.BenchmarkMockProperties;
+import com.smartticket.ai.mock.MockModelFaultRegistry;
 import dev.langchain4j.http.client.spring.restclient.SpringRestClientBuilder;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
@@ -36,7 +36,7 @@ public class AiModelFactory {
     @Resource
     private StreamingChatModel defaultStreamingChatModel;
     @Resource
-    private BenchmarkMockProperties benchmarkMockProperties;
+    private MockModelFaultRegistry mockModelFaultRegistry;
 
     private final Map<String, StreamingChatModel> modelMap = new ConcurrentHashMap<>();
 
@@ -82,7 +82,7 @@ public class AiModelFactory {
                             .connectTimeout(Duration.ofSeconds(10))
                             .readTimeout(Duration.ofSeconds(60)))
                     .build();
-            case "mock" -> new MockStreamingChatModel(benchmarkMockProperties);
+            case "mock" -> new MockStreamingChatModel(modelConfig.getModelId(), mockModelFaultRegistry);
             default -> throw new IllegalArgumentException("暂不支持的模型类型: " + type);
         };
     }

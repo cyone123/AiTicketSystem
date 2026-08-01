@@ -24,7 +24,7 @@ class MockStreamingChatModelTest {
     void streamsConfiguredNumberOfTokensAndCompletes() throws Exception {
         BenchmarkMockProperties properties = properties();
         properties.setTokenCount(3);
-        MockStreamingChatModel model = new MockStreamingChatModel(properties);
+        MockStreamingChatModel model = model("default", properties);
         RecordingHandler handler = new RecordingHandler();
 
         model.doChat(ChatRequest.builder().messages(UserMessage.from("hello")).build(), handler);
@@ -42,7 +42,7 @@ class MockStreamingChatModelTest {
         properties.setTokenCount(4);
         properties.setFailureRate(1.0);
         properties.setFailAfterTokens(1);
-        MockStreamingChatModel model = new MockStreamingChatModel(properties);
+        MockStreamingChatModel model = model("fault-injection", properties);
         RecordingHandler handler = new RecordingHandler();
 
         model.doChat(ChatRequest.builder().messages(UserMessage.from("hello")).build(), handler);
@@ -51,6 +51,26 @@ class MockStreamingChatModelTest {
         assertEquals(1, handler.chunks.size());
         assertNotNull(handler.error.get());
         assertNull(handler.response.get());
+    }
+
+    @Test
+    void hangLeavesCallbackOpenForOuterTimeout() throws Exception {
+        BenchmarkMockProperties properties = properties();
+        BenchmarkMockProperties.StreamingModel hanging = new BenchmarkMockProperties.StreamingModel();
+        hanging.setHang(true);
+        properties.getModels().put("hanging", hanging);
+        RecordingHandler handler = new RecordingHandler();
+
+        model("hanging", properties).doChat(
+                ChatRequest.builder().messages(UserMessage.from("hello")).build(), handler);
+
+        assertTrue(!handler.finished.await(100, TimeUnit.MILLISECONDS));
+        assertNull(handler.response.get());
+        assertNull(handler.error.get());
+    }
+
+    private MockStreamingChatModel model(String modelId, BenchmarkMockProperties properties) {
+        return new MockStreamingChatModel(modelId, new MockModelFaultRegistry(properties));
     }
 
     private BenchmarkMockProperties properties() {

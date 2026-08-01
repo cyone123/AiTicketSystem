@@ -35,11 +35,19 @@ class BackendClient:
         data = self._request("GET", f"/rag-evaluation/worker/runs/{run_id}/cases")
         return data.get("data") or []
 
-    def evaluate_case(self, case: dict[str, Any], model_id: str) -> dict[str, Any]:
+    def evaluate_case(
+        self,
+        case: dict[str, Any],
+        model_id: str,
+        run_id: int,
+        prompt_snapshot: str,
+    ) -> dict[str, Any]:
         payload = {
+            "runId": run_id,
             "caseId": case.get("id"),
             "question": case.get("question"),
             "modelId": model_id,
+            "systemPrompt": prompt_snapshot,
         }
         data = self._request("POST", "/rag-evaluation/worker/evaluate", json=payload)
         return data.get("data") or {}

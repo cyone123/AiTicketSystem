@@ -1,6 +1,5 @@
 package com.smartticket.ai.mock;
 
-import com.smartticket.properties.BenchmarkMockProperties;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -9,7 +8,6 @@ import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.langchain4j.model.output.TokenUsage;
 
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 不访问网络、延迟和失败模式均可配置的流式模型。
@@ -18,44 +16,51 @@ public class MockStreamingChatModel implements StreamingChatModel {
 
     private static final int FAILURE_BUCKETS = 10_000;
 
-    private final BenchmarkMockProperties properties;
-    private final AtomicLong requestSequence = new AtomicLong();
+    private final String modelId;
+    private final MockModelFaultRegistry faultRegistry;
 
-    public MockStreamingChatModel(BenchmarkMockProperties properties) {
-        this.properties = properties;
+    public MockStreamingChatModel(String modelId, MockModelFaultRegistry faultRegistry) {
+        this.modelId = modelId;
+        this.faultRegistry = faultRegistry;
     }
 
     @Override
     public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
-        long requestNumber = requestSequence.incrementAndGet();
+        MockModelFaultRegistry.Invocation invocation = faultRegistry.nextInvocation(modelId);
+        long requestNumber = invocation.requestNumber();
         Thread.ofVirtual()
-                .name("mock-streaming-chat-" + requestNumber)
-                .start(() -> streamResponse(request, handler, requestNumber));
+                .name("mock-streaming-chat-" + safeThreadName(modelId) + "-" + requestNumber)
+                .start(() -> streamResponse(request, handler, invocation));
     }
 
     private void streamResponse(ChatRequest request,
                                 StreamingChatResponseHandler handler,
-                                long requestNumber) {
+                                MockModelFaultRegistry.Invocation invocation) {
+        MockModelFaultRegistry.Policy policy = invocation.policy();
         StringBuilder answer = new StringBuilder();
         try {
-            sleep(properties.getFirstTokenDelayMs());
-            boolean shouldFail = shouldFail(requestNumber);
-            int tokenCount = Math.max(0, properties.getTokenCount());
-            int failAfter = Math.max(0, properties.getFailAfterTokens());
-            if (shouldFail && (failAfter == 0 || tokenCount == 0)) {
-                throw new IllegalStateException("benchmark mock failure before first token");
+            sleep(policy.firstTokenDelayMs() + policy.additionalDelayMs());
+            if (policy.hang()) {
+                // 故意不调用完成或失败回调，由被测链路的 timeout 终止本次调用。
+                return;
             }
-            int effectiveFailAfter = Math.min(failAfter, tokenCount);
+            boolean shouldFail = shouldFail(invocation.requestNumber(), policy);
+            int tokenCount = policy.tokenCount();
+            int failAfter = policy.failAfterTokens();
+            if (shouldFail && (failAfter == 0 || tokenCount == 0)) {
+                throw new IllegalStateException("benchmark mock failure before first token: modelId=" + modelId);
+            }
 
             for (int i = 0; i < tokenCount; i++) {
-                String token = properties.getResponseTokenPrefix() + (i + 1) + " ";
+                String token = policy.responseTokenPrefix() + (i + 1) + " ";
                 answer.append(token);
                 handler.onPartialResponse(token);
-                if (shouldFail && i + 1 >= effectiveFailAfter) {
-                    throw new IllegalStateException("benchmark mock failure after " + (i + 1) + " tokens");
+                if (shouldFail && i + 1 == failAfter) {
+                    throw new IllegalStateException("benchmark mock failure after " + (i + 1)
+                            + " tokens: modelId=" + modelId);
                 }
                 if (i + 1 < tokenCount) {
-                    sleep(properties.getTokenIntervalMs());
+                    sleep(policy.tokenIntervalMs());
                 }
             }
 
@@ -63,7 +68,7 @@ public class MockStreamingChatModel implements StreamingChatModel {
             TokenUsage usage = new TokenUsage(inputTokens, tokenCount, inputTokens + tokenCount);
             handler.onCompleteResponse(ChatResponse.builder()
                     .aiMessage(AiMessage.from(answer.toString()))
-                    .modelName("benchmark-mock")
+                    .modelName("benchmark-mock:" + modelId)
                     .tokenUsage(usage)
                     .build());
         } catch (Throwable error) {
@@ -71,12 +76,12 @@ public class MockStreamingChatModel implements StreamingChatModel {
         }
     }
 
-    private boolean shouldFail(long requestNumber) {
-        double failureRate = Math.max(0.0, Math.min(1.0, properties.getFailureRate()));
+    private boolean shouldFail(long requestNumber, MockModelFaultRegistry.Policy policy) {
+        double failureRate = policy.failureRate();
         if (failureRate <= 0.0) {
             return false;
         }
-        long mixed = mix64(requestNumber ^ properties.getSeed());
+        long mixed = mix64(requestNumber ^ policy.seed());
         int bucket = (int) Math.floorMod(mixed, FAILURE_BUCKETS);
         return bucket < Math.round(failureRate * FAILURE_BUCKETS);
     }
@@ -91,5 +96,9 @@ public class MockStreamingChatModel implements StreamingChatModel {
         if (millis > 0) {
             TimeUnit.MILLISECONDS.sleep(millis);
         }
+    }
+
+    private String safeThreadName(String value) {
+        return value.replaceAll("[^a-zA-Z0-9._-]", "_");
     }
 }

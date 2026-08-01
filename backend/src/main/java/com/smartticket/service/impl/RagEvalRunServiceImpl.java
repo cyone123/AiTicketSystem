@@ -13,6 +13,7 @@ import com.smartticket.entity.RagEvalCase;
 import com.smartticket.entity.RagEvalCaseResult;
 import com.smartticket.entity.RagEvalDataset;
 import com.smartticket.entity.RagEvalRun;
+import com.smartticket.entity.SystemPrompt;
 import com.smartticket.exception.BusinessException;
 import com.smartticket.mapper.RagEvalCaseMapper;
 import com.smartticket.mapper.RagEvalCaseResultMapper;
@@ -53,6 +54,8 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
     private RagEvalValidationService validationService;
     @Resource
     private RetrievalConfigSnapshotProvider retrievalConfigSnapshotProvider;
+    @Resource
+    private SystemPromptServiceImpl systemPromptService;
 
     @Override
     public RagEvalRunVO createRun(RagEvalRunCreateDTO dto) {
@@ -68,7 +71,7 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
         run.setName(StringUtils.hasText(dto.getName()) ? dto.getName() : dataset.getName() + " #" + now);
         run.setStatus(RagEvaluationConstants.RUN_PENDING);
         run.setModelId(dto.getModelId());
-        run.setPromptSnapshot(dto.getPromptSnapshot());
+        run.setPromptSnapshot(resolvePromptSnapshot(dto.getPromptSnapshot()));
         // 检索快照必须来自服务端实际生效配置，不能信任客户端手工声明。
         run.setRetrievalConfigSnapshot(retrievalConfigSnapshotProvider.currentSnapshot());
         run.setEvaluatorConfigSnapshot(dto.getEvaluatorConfigSnapshot());
@@ -100,6 +103,24 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
         claimed.setUpdateTime(LocalDateTime.now());
         runMapper.updateById(claimed);
         return RagEvalConverters.runVO(claimed);
+    }
+
+    @Override
+    public String executionPromptSnapshot(Long runId, String workerPromptSnapshot) {
+        if (runId == null) {
+            throw new BusinessException("Worker评估必须指定runId");
+        }
+        RagEvalRun run = requireRun(runId);
+        if (!RagEvaluationConstants.RUN_RUNNING.equals(run.getStatus())) {
+            throw new BusinessException("评估运行未处于RUNNING状态");
+        }
+        if (!StringUtils.hasText(run.getPromptSnapshot())) {
+            throw new BusinessException("评估运行缺少冻结Prompt，无法执行");
+        }
+        if (!Objects.equals(run.getPromptSnapshot(), workerPromptSnapshot)) {
+            throw new BusinessException("Worker Prompt与评估运行冻结快照不一致");
+        }
+        return run.getPromptSnapshot();
     }
 
     @Override
@@ -258,6 +279,19 @@ public class RagEvalRunServiceImpl extends ServiceImpl<RagEvalRunMapper, RagEval
             throw new BusinessException("评估运行不存在");
         }
         return run;
+    }
+
+    private String resolvePromptSnapshot(String requestedSnapshot) {
+        if (StringUtils.hasText(requestedSnapshot)) {
+            return requestedSnapshot;
+        }
+        SystemPrompt activePrompt = systemPromptService.query()
+                .eq("status", 1)
+                .one();
+        if (activePrompt == null || !StringUtils.hasText(activePrompt.getContent())) {
+            throw new BusinessException("没有可用于评估的启用Prompt");
+        }
+        return activePrompt.getContent();
     }
 
     private RagEvalCaseDTO toCaseDTO(RagEvalCase evalCase) {

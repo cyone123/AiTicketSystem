@@ -25,6 +25,9 @@ class RagTraceCollectorTest {
         collector.recordRetrieverHits("Vector", "query", List.of(content));
         collector.recordFusedHits(List.of(content));
 
+        assertEquals("[]", collector.finalChunkIdsJson());
+        collector.recordFinalChunks(List.of(content));
+
         assertEquals("[\"12:3\"]", collector.finalChunkIdsJson());
         assertTrue(collector.vectorHitsJson().contains("12:3"));
         assertTrue(!collector.vectorHitsJson().contains("secret body"));

@@ -54,10 +54,10 @@ MainAiServiceImpl.evaluateStructured()            │ 计算确定性指标(metr
 ### 2.1 确定性检索指标（`metrics.py`，无需 LLM，可离线复算）
 
 基准为样例的 `expectedChunkIds`；被评对象是后端返回的两条序列：
-- `retrievedChunkIds` —— RRF 融合后的**检索排序**（评"召回排序质量"）；
+- `retrievedChunkIds` —— RRF 融合后的**候选池排序**（默认最多 12 条，评"召回排序质量"）；
 - `finalChunkIds` —— 重排/截断后**真正注入 Prompt 的 chunk**（评"最终上下文质量"）。
 
-固定 `k = 5`。记 E = 期望 chunk 集合，R = retrieved 序列，F = final 序列：
+指标固定 `k = 5`，即候选池可以超过 5 条，但确定性排序指标只使用前 5 条。记 E = 期望 chunk 集合，R = retrieved 序列，F = final 序列：
 
 | 指标 | 公式 | 衡量什么 |
 |---|---|---|
@@ -175,12 +175,15 @@ POST /api/rag-evaluation/runs
   "datasetId": 1,
   "name": "baseline-qwen-max",
   "modelId": "default",
-  "promptSnapshot": "<当前系统提示词全文，留档用>",
+  "promptSnapshot": "<本次运行实际使用的系统提示词全文；留空则冻结当前启用Prompt>",
   "baselineRunId": null
 }
 ```
 
-运行落库为 `PENDING`，并冻结当时的 `dataset_version`。`retrievalConfigSnapshot`
+运行落库为 `PENDING`，并冻结当时的 `dataset_version` 与系统 Prompt。`promptSnapshot` 为空时，
+后端在创建 run 的事务中读取当前启用 Prompt；有值时则把该值作为本次实验 Prompt。Worker 每条
+评估请求都携带 `runId + promptSnapshot`，后端只接受与数据库冻结快照完全一致的内容，因此运行
+期间修改启用 Prompt 不会污染已经创建的 run。`retrievalConfigSnapshot`
 由服务端根据当前实际配置自动生成，并在 Worker 领取时再次刷新；客户端传入的同名字段不会被采信。
 快照包含 Router Schema/Prompt 版本与 SHA-256、Router 模型、启用知识库目录及目录 SHA-256，
 用于判断两次实验是否使用了相同路由条件。
@@ -346,7 +349,7 @@ python -m rag_eval_worker.report --baseline baseline-run.json --candidate candid
 |---|---|---|---|
 | **检索通道**：纯向量 vs 纯 BM25 vs 混合 RRF | `hit_at_k`、`recall_at_k`、`mrr`、`ndcg`（作用于 retrieved 排序） | `context_recall`、下游 `faithfulness` | 混合应 ≥ 单通道；若 BM25-only 在术语/编号类问题上反超向量，说明 embedding 对领域词弱，混合权重合理性得到验证 |
 | **重排序**：开/关 Cohere rerank | `context_precision`、`context_recall`（作用于 final） | `faithfulness`、`answer_correctness`、`latency_ms` | 开重排后 `context_precision` 应上升（噪声被挤出）；`hit_at_k`/`mrr` 基本不动（它们在重排之前计算）——若它们也变了，说明改动影响了检索层，实验被污染。注意 reranker 故障时 `ResilientContentAggregator` 会静默降级为 RRF-only，对比前先确认后端日志没有降级 |
-| **top-K / 融合参数**（每通道召回数、RRF 常数） | `recall_at_k` vs `context_precision` 的此消彼长 | `latency_ms`、`token_usage` | K 增大：recall ↑、precision ↓、token ↑；找拐点 |
+| **top-K / 融合参数**（每通道召回数、RRF 常数、候选池大小、最终条数） | `recall_at_k` vs `context_precision` 的此消彼长 | `latency_ms`、`token_usage` | 候选池增大可能提高重排可选范围和延迟，但不会直接增加 Prompt token；`final-max-results` 增大通常使 recall ↑、precision ↓、token ↑；找拐点 |
 | **Chunk 切分策略**（分隔符优先级、chunk 大小） | 全部检索指标 | — | ⚠️ **切分改变后 chunk 序号重排，`expectedChunkIds`（`docId:chunkIndex`）基准整体失效**。必须重摄取文档→用 `GET /documents/{id}/chunks` 重新校准样例→建**新数据集版本**再评，否则指标全为假阴性 |
 | **路由策略**（QueryRouter 提示词/模型） | `route_accuracy`、知识库 exact-match/precision/recall、compare 的 `routeChangedCaseIds` | 过选率、漏选率及误路由样例的下游指标 | 数据集须覆盖单库、多库、无关问题和工单升级；对比前确认两次 run 的目录 SHA-256 一致 |
 | **系统 Prompt** | `faithfulness`、`answer_correctness` | `token_usage`、NO_ANSWER 样例的 `answer_correctness`（拒答是否守住） | 检索指标应完全不变——若变了说明 Prompt 影响了 QueryRouter 或查询压缩，需单独排查 |

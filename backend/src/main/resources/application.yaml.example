@@ -1,6 +1,11 @@
 server:
   port: 8080
 
+ai:
+  resilience:
+    # 首 token 前或流分片之间的最大空闲时间；输出开始后的超时不会重试/降级，避免重复内容。
+    stream-idle-timeout-ms: ${MODEL_STREAM_IDLE_TIMEOUT_MS:65000}
+
 langchain4j:
   open-ai:
     streaming-chat-model:
@@ -86,6 +91,7 @@ rag:
     vector-max-results: 8
     vector-min-score: 0.0
     bm25-max-results: 8
+    fusion-candidate-max-results: ${RAG_FUSION_CANDIDATE_MAX_RESULTS:12}
     final-max-results: 5
     rrf-k: 60
     elasticsearch-failure-mode: DEGRADE

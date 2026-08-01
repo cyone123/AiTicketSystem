@@ -2,6 +2,7 @@ package com.smartticket.ai.service.impl;
 
 import com.smartticket.ai.metrics.ChatMetrics;
 import com.smartticket.ai.resilience.ResilientChatExecutor;
+import com.smartticket.ai.resilience.ModelResilienceMetrics;
 import com.smartticket.ai.service.MainAiService;
 import com.smartticket.ai.trace.RagTraceCollector;
 import com.smartticket.ai.trace.RagTraceContext;
@@ -43,6 +44,8 @@ public class MainAiServiceImpl implements MainAiService {
     private AiModelFactory aiModelFactory;
     @Resource
     private ResilientChatExecutor resilientChatExecutor;
+    @Resource
+    private ModelResilienceMetrics modelResilienceMetrics;
     @Resource
     private RagTracePersistenceService ragTracePersistenceService;
 
@@ -150,6 +153,7 @@ public class MainAiServiceImpl implements MainAiService {
             }
             log.warn("模型[{}]调用失败，自动降级到默认模型，原因={}", modelId, e.toString());
             traceCollector.setFallbackModelId(DEFAULT_MODEL_ID);
+            modelResilienceMetrics.recordFallback(modelId, DEFAULT_MODEL_ID);
             StreamingChatModel fallback = aiModelFactory.getModel(DEFAULT_MODEL_ID);
             return resilientChatExecutor.execute(DEFAULT_MODEL_ID, fallback, messages, metrics);
         });

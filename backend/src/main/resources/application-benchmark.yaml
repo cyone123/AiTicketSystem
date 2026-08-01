@@ -13,6 +13,24 @@ benchmark:
     embedding-dimension: ${BENCHMARK_EMBEDDING_DIMENSION:1024}
     embedding-delay-ms: ${BENCHMARK_EMBEDDING_DELAY_MS:25}
     seed: ${BENCHMARK_SEED:20260728}
+    models:
+      default:
+        # 保留 BENCHMARK_FAILURE_RATE 兼容性，但只影响 default，不会连带故障注入模型。
+        failure-rate: ${BENCHMARK_DEFAULT_FAILURE_RATE:${BENCHMARK_FAILURE_RATE:0.0}}
+        fail-after-tokens: ${BENCHMARK_DEFAULT_FAIL_AFTER_TOKENS:${BENCHMARK_FAIL_AFTER_TOKENS:0}}
+        additional-delay-ms: ${BENCHMARK_DEFAULT_ADDITIONAL_DELAY_MS:0}
+        hang: ${BENCHMARK_DEFAULT_HANG:false}
+        seed: ${BENCHMARK_DEFAULT_SEED:20260728}
+      fault-injection:
+        failure-rate: ${BENCHMARK_FAULT_MODEL_FAILURE_RATE:0.0}
+        fail-after-tokens: ${BENCHMARK_FAULT_MODEL_FAIL_AFTER_TOKENS:0}
+        additional-delay-ms: ${BENCHMARK_FAULT_MODEL_ADDITIONAL_DELAY_MS:0}
+        hang: ${BENCHMARK_FAULT_MODEL_HANG:false}
+        seed: ${BENCHMARK_FAULT_MODEL_SEED:20260729}
+
+ai:
+  resilience:
+    stream-idle-timeout-ms: ${BENCHMARK_MODEL_STREAM_IDLE_TIMEOUT_MS:3000}
 
 spring:
   datasource:
@@ -47,5 +65,6 @@ rag:
     index-name: ${BENCHMARK_ELASTICSEARCH_INDEX:smartticket-rag-chunks-benchmark}
   hybrid:
     strategy: ${BENCHMARK_RETRIEVAL_STRATEGY:VECTOR_ONLY}
+    fusion-candidate-max-results: ${BENCHMARK_FUSION_CANDIDATE_MAX_RESULTS:12}
   reranker:
     enabled: false

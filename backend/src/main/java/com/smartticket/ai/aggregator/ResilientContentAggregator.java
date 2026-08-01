@@ -9,38 +9,40 @@ import dev.langchain4j.rag.query.Query;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 @Slf4j
 public class ResilientContentAggregator implements ContentAggregator {
 
-    private final ContentAggregator fallbackAggregator;
+    private final ContentAggregator fusionAggregator;
     private final ContentAggregator rerankingAggregator;
     private final HybridRetrievalProperties properties;
 
-    public ResilientContentAggregator(ContentAggregator fallbackAggregator,
+    public ResilientContentAggregator(ContentAggregator fusionAggregator,
                                       ContentAggregator rerankingAggregator,
                                       HybridRetrievalProperties properties) {
-        this.fallbackAggregator = fallbackAggregator;
+        this.fusionAggregator = fusionAggregator;
         this.rerankingAggregator = rerankingAggregator;
         this.properties = properties;
     }
 
     @Override
     public List<Content> aggregate(Map<Query, Collection<List<Content>>> queryToContents) {
-        List<Content> fallback = fallbackAggregator.aggregate(queryToContents);
-        if (rerankingAggregator == null || fallback.isEmpty()) {
+        List<Content> fusedCandidates = fusionAggregator.aggregate(queryToContents);
+        List<Content> fallback = finalCandidates(fusedCandidates);
+        if (rerankingAggregator == null || fusedCandidates.isEmpty()) {
             recordRerankScores(List.of());
             recordFinal(fallback);
             return fallback;
         }
 
         try {
-            List<Content> reranked = rerankingAggregator.aggregate(queryToContents);
-            List<Content> selected = reranked.stream()
-                    .limit(properties.getFinalMaxResults())
-                    .toList();
+            Map<Query, Collection<List<Content>>> rerankingInput =
+                    rerankingInput(queryToContents, fusedCandidates);
+            List<Content> reranked = rerankingAggregator.aggregate(rerankingInput);
+            List<Content> selected = finalCandidates(reranked);
             recordRerankScores(selected);
             recordFinal(selected);
             log.info("Reranker selected {} final candidates", selected.size());
@@ -54,6 +56,20 @@ public class ResilientContentAggregator implements ContentAggregator {
             }
             throw e;
         }
+    }
+
+    private Map<Query, Collection<List<Content>>> rerankingInput(
+            Map<Query, Collection<List<Content>>> originalInput,
+            List<Content> fusedCandidates) {
+        Map<Query, Collection<List<Content>>> rerankingInput = new LinkedHashMap<>();
+        originalInput.keySet().forEach(query -> rerankingInput.put(query, List.of(fusedCandidates)));
+        return rerankingInput;
+    }
+
+    private List<Content> finalCandidates(List<Content> contents) {
+        return contents.stream()
+                .limit(properties.getFinalMaxResults())
+                .toList();
     }
 
     private void recordFinal(List<Content> contents) {

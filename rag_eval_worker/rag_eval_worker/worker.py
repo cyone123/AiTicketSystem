@@ -34,14 +34,17 @@ def run_once(client: BackendClient) -> bool:
 
     run_id = int(run["id"])
     model_id = run["modelId"]
+    prompt_snapshot = run.get("promptSnapshot")
     metrics_by_case: list[dict[str, Any]] = []
     try:
+        if not isinstance(prompt_snapshot, str) or not prompt_snapshot.strip():
+            raise ValueError(f"Run {run_id} has no frozen promptSnapshot")
         if client.config.enable_ragas and client.config.ragas_required:
             validate_ragas_config(client.config)
         cases = client.load_cases(run_id)
         LOG.info("Claimed run %s with %s cases", run_id, len(cases))
         for case in cases:
-            evaluation = client.evaluate_case(case, model_id)
+            evaluation = client.evaluate_case(case, model_id, run_id, prompt_snapshot)
             metric_result = compute_case_metrics(case, evaluation)
             optional_metrics, ragas_error = compute_optional_ragas_metrics(case, evaluation, client.config)
             metrics = {**metric_result.metrics, **optional_metrics}

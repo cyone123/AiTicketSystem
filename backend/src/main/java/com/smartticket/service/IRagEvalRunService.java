@@ -16,6 +16,8 @@ public interface IRagEvalRunService extends IService<RagEvalRun> {
 
     RagEvalRunVO claimPendingRun(RagEvalWorkerClaimDTO dto);
 
+    String executionPromptSnapshot(Long runId, String workerPromptSnapshot);
+
     List<RagEvalCaseDTO> enabledCases(Long runId);
 
     RagEvalCaseResultVO publishCaseResult(RagEvalCaseResultDTO dto);

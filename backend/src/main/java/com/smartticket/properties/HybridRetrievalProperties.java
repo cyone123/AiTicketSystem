@@ -17,10 +17,27 @@ public class HybridRetrievalProperties {
     private Integer vectorMaxResults = 8;
     private Double vectorMinScore = 0.0;
     private Integer bm25MaxResults = 8;
+    /**
+     * RRF 输出给后续重排器的候选池大小。该值必须大于等于最终注入上下文的数量，
+     * 否则重排器没有额外候选可供筛选。
+     */
+    private Integer fusionCandidateMaxResults = 12;
     private Integer finalMaxResults = 5;
     private Integer rrfK = 60;
     private FailureMode elasticsearchFailureMode = FailureMode.DEGRADE;
     private FailureMode rerankerFailureMode = FailureMode.DEGRADE;
+
+    public void validateCandidatePool() {
+        if (finalMaxResults == null || finalMaxResults < 1) {
+            throw new IllegalStateException("rag.hybrid.final-max-results must be at least 1");
+        }
+        if (fusionCandidateMaxResults == null || fusionCandidateMaxResults < finalMaxResults) {
+            throw new IllegalStateException(
+                    "rag.hybrid.fusion-candidate-max-results must be greater than or equal to "
+                            + "rag.hybrid.final-max-results"
+            );
+        }
+    }
 
     public enum FailureMode {
         DEGRADE,
