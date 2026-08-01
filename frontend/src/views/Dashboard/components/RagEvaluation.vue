@@ -57,6 +57,11 @@
               </template>
             </el-table-column>
           </el-table>
+
+          <div class="pagination-area">
+            <el-pagination layout="total, prev, pager, next" :total="caseTotal" :page-size="pageSize"
+              :current-page="casePage" @current-change="page => loadCases(page)" />
+          </div>
         </div>
       </el-tab-pane>
 
@@ -344,6 +349,8 @@ const routes = ['LOCAL_KB', 'TICKET_ESCALATION', 'NO_ANSWER']
 const datasets = ref([])
 const datasetTotal = ref(0)
 const datasetPage = ref(1)
+const caseTotal = ref(0)
+const casePage = ref(1)
 const runPage = ref(1)
 const tracePage = ref(1)
 const selectedDataset = ref(null)
@@ -394,8 +401,21 @@ const loadDatasets = async (page = 1) => {
 
 const loadCases = async (page = 1) => {
   if (!selectedDataset.value) return
-  const res = await pageEvalCasesAPI({ pageSize, currentPage: page, datasetId: selectedDataset.value.id })
-  cases.value = res.data.results
+  const requestedPage = Math.max(1, page)
+  const res = await pageEvalCasesAPI({
+    pageSize,
+    currentPage: requestedPage,
+    datasetId: selectedDataset.value.id
+  })
+  const total = res.data?.totalCount || 0
+  const lastPage = Math.max(1, Math.ceil(total / pageSize))
+  if (requestedPage > lastPage) {
+    await loadCases(lastPage)
+    return
+  }
+  casePage.value = requestedPage
+  caseTotal.value = total
+  cases.value = res.data?.results || []
 }
 
 const loadRuns = async (page = 1) => {
@@ -414,7 +434,7 @@ const loadTraces = async (page = 1) => {
 
 const selectDataset = async (row) => {
   selectedDataset.value = row
-  await loadCases()
+  await loadCases(1)
 }
 
 const openDatasetDialog = (row) => {
@@ -531,14 +551,14 @@ const saveCase = async () => {
   await saveEvalCaseAPI(caseForm.value)
   caseDialogVisible.value = false
   ElMessage.success('样例已保存')
-  loadCases()
+  await loadCases(casePage.value)
   loadDatasets()
 }
 
 const disableCase = async (row) => {
   await disableEvalCaseAPI(row.id)
   ElMessage.success('样例已禁用')
-  loadCases()
+  await loadCases(casePage.value)
 }
 
 const openRunDialog = (dataset) => {
@@ -589,7 +609,7 @@ const promoteTrace = async () => {
   await promoteTraceAPI(promoteForm.value)
   promoteDialogVisible.value = false
   ElMessage.success('已创建评估样例草稿')
-  if (selectedDataset.value) loadCases()
+  if (selectedDataset.value) loadCases(casePage.value)
 }
 
 const runStatusType = (status) => {

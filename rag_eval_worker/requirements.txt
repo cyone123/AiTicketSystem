@@ -3,3 +3,6 @@ pytest>=8.0.0
 ragas>=0.2.0,<0.4.0
 datasets>=2.19.0
 langchain-openai>=0.2.0
+# Ragas 0.3.x still imports the legacy VertexAI adapter removed in
+# langchain-community 0.4.x. Keep this below 0.4 until Ragas removes it.
+langchain-community>=0.3.31,<0.4.0

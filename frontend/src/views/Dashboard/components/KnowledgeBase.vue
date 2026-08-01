@@ -252,9 +252,6 @@ const selectedIngestibleRows = computed(() =>
   selectedRows.value.filter(row => !isJobActive(row))
 )
 
-onMounted(loadKnowledgeBases)
-onUnmounted(clearAllPolling)
-
 const loadKnowledgeBases = async (preferredId = selectedKnowledgeBaseId.value) => {
   catalogLoading.value = true
   try {
@@ -511,6 +508,9 @@ const formatPhase = phase => ({
   VECTOR_INDEXING: '写入向量库', BM25_INDEXING: '写入全文索引', PUBLISHING: '发布',
   CLEANUP: '清理旧版本', SUCCEEDED: '完成', FAILED: '失败'
 })[phase] || '处理中'
+
+onMounted(loadKnowledgeBases)
+onUnmounted(clearAllPolling)
 </script>
 
 <style scoped>

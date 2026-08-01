@@ -4,10 +4,11 @@ Python sidecar worker for AiTicketSystem RAG evaluation runs.
 
 ## Local Setup
 
-```bash
+```powershell
+cd rag_eval_worker
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r rag_eval_worker/requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -c "import ragas; print(ragas.__version__)"
 ```
 
 ## Configuration
@@ -44,14 +45,14 @@ $env:RAGAS_EMBEDDING_MODEL="text-embedding-v4"
 
 ## Run Once
 
-```bash
-python -m rag_eval_worker.worker --once
+```powershell
+.\.venv\Scripts\python.exe -m rag_eval_worker.worker --once
 ```
 
 The admin dashboard creates a pending evaluation run. This worker claims that run, calls the backend structured evaluation endpoint, computes deterministic metrics plus RAGAS judge metrics, publishes results, and completes the run. No extra manual Python scoring step is needed after the worker is running.
 
 ## Tests
 
-```bash
-pytest rag_eval_worker/tests
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
 ```

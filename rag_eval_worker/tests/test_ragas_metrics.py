@@ -21,6 +21,17 @@ def test_validate_ragas_config_reports_missing_without_secret():
     assert "super-secret" not in message
 
 
+def test_validate_ragas_config_reports_missing_runtime(monkeypatch):
+    def missing_runtime(_module_name):
+        raise ModuleNotFoundError("No module named 'ragas'")
+
+    monkeypatch.setattr("rag_eval_worker.config.import_module", missing_runtime)
+    with pytest.raises(RagEvalConfigError) as exc:
+        validate_ragas_config(configured_worker())
+    assert "RAGAS runtime is unavailable or incompatible" in str(exc.value)
+    assert "No module named 'ragas'" in str(exc.value)
+
+
 def test_evaluator_snapshot_redacts_keys():
     snapshot = evaluator_snapshot(configured_worker())
     assert snapshot["judgeModel"] == "qwen-plus"

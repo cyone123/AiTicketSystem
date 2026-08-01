@@ -1,0 +1,64 @@
+{
+  "dataset": {
+    "name": "enterprise-policy-it-golden-50",
+    "description": "企业制度与IT服务多知识库黄金评估集；包含单库、多库、建单升级和无答案场景。",
+    "version": 1,
+    "expectedCaseCount": 50
+  },
+  "knowledgeBases": [
+    {
+      "key": "enterprise-policy",
+      "name": "GT-企业制度-v1",
+      "description": "员工考勤、远程办公、休假出差、费用报销、采购以及信息安全与合规制度。",
+      "documents": [
+        {
+          "key": "enterprise-work-attendance",
+          "title": "gt_enterprise_work_attendance_v1.txt",
+          "file": "corpus/enterprise_work_attendance.txt"
+        },
+        {
+          "key": "enterprise-leave-travel",
+          "title": "gt_enterprise_leave_travel_v1.txt",
+          "file": "corpus/enterprise_leave_travel.txt"
+        },
+        {
+          "key": "enterprise-expense-procurement",
+          "title": "gt_enterprise_expense_procurement_v1.txt",
+          "file": "corpus/enterprise_expense_procurement.txt"
+        },
+        {
+          "key": "enterprise-security-compliance",
+          "title": "gt_enterprise_security_compliance_v1.txt",
+          "file": "corpus/enterprise_security_compliance.txt"
+        }
+      ]
+    },
+    {
+      "key": "it-service",
+      "name": "GT-IT服务-v1",
+      "description": "企业账号权限、VPN与网络、终端设备、邮箱会议、软件安装以及IT故障和服务台流程。",
+      "documents": [
+        {
+          "key": "it-identity-access",
+          "title": "gt_it_identity_access_v1.txt",
+          "file": "corpus/it_identity_access.txt"
+        },
+        {
+          "key": "it-network-device",
+          "title": "gt_it_network_device_v1.txt",
+          "file": "corpus/it_network_device.txt"
+        },
+        {
+          "key": "it-collaboration-software",
+          "title": "gt_it_collaboration_software_v1.txt",
+          "file": "corpus/it_collaboration_software.txt"
+        },
+        {
+          "key": "it-service-management",
+          "title": "gt_it_service_management_v1.txt",
+          "file": "corpus/it_service_management.txt"
+        }
+      ]
+    }
+  ]
+}

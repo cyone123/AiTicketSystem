@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib import import_module
 import os
 from pathlib import Path
 from urllib.parse import urlparse
@@ -72,6 +73,14 @@ def validate_ragas_config(config: WorkerConfig) -> None:
             missing.append(env_name)
     if missing:
         raise RagEvalConfigError("Missing RAGAS configuration: " + ", ".join(missing))
+    try:
+        import_module("ragas")
+    except Exception as exc:
+        raise RagEvalConfigError(
+            "RAGAS runtime is unavailable or incompatible: "
+            f"{exc}. Install dependencies with the worker virtual environment: "
+            "python -m pip install -r requirements.txt"
+        ) from exc
 
 
 def evaluator_snapshot(config: WorkerConfig) -> dict[str, object]:

@@ -28,7 +28,9 @@ import java.util.Map;
 @Service
 public class ElasticsearchChunkIndexService {
 
-    private static final MediaType NDJSON = MediaType.parseMediaType("application/x-ndjson");
+    private static final MediaType NDJSON = new MediaType(
+            "application", "x-ndjson", StandardCharsets.UTF_8
+    );
 
     private final ElasticsearchProperties properties;
     private final ObjectMapper objectMapper;
@@ -120,7 +122,8 @@ public class ElasticsearchChunkIndexService {
         restClient.post()
                 .uri(refresh ? "/_bulk?refresh=true" : "/_bulk")
                 .contentType(NDJSON)
-                .body(body.toString())
+                // Pass bytes explicitly so StringHttpMessageConverter cannot fall back to ISO-8859-1.
+                .body(body.toString().getBytes(StandardCharsets.UTF_8))
                 .retrieve()
                 .toBodilessEntity();
         log.info("Indexed {} chunks into Elasticsearch index {}", documents.size(), properties.getIndexName());
@@ -149,7 +152,7 @@ public class ElasticsearchChunkIndexService {
                 "size", maxResults,
                 "query", Map.of("bool", Map.of(
                         "must", List.of(Map.of("match", Map.of("text", Map.of("query", query)))),
-                        "filter", List.of(Map.of("terms", Map.of("knowledge_base_id", knowledgeBaseIds)))
+                        "filter", List.of(exactTermsFilter("knowledge_base_id", knowledgeBaseIds))
                 ))
         );
 
@@ -173,15 +176,7 @@ public class ElasticsearchChunkIndexService {
             return List.of();
         }
         ensureIndex();
-        List<Map<String, Object>> filters = new ArrayList<>();
-        filters.add(Map.of("term", Map.of("source_doc_id", documentId.toString())));
-        if (StringUtils.hasText(ingestVersion)) {
-            filters.add(Map.of("term", Map.of("ingest_version", ingestVersion)));
-        }
-        Map<String, Object> request = Map.of(
-                "size", maxResults,
-                "query", Map.of("bool", Map.of("filter", filters))
-        );
+        Map<String, Object> request = listBySourceDocumentRequest(documentId, ingestVersion, maxResults);
 
         Map<String, Object> response = restClient.post()
                 .uri("/{index}/_search", properties.getIndexName())
@@ -253,7 +248,7 @@ public class ElasticsearchChunkIndexService {
 
     Map<String, Object> deleteBySourceDocumentRequest(Long documentId) {
         return Map.of(
-                "query", Map.of("term", Map.of("source_doc_id", documentId.toString()))
+                "query", exactTermFilter("source_doc_id", documentId.toString())
         );
     }
 
@@ -273,8 +268,40 @@ public class ElasticsearchChunkIndexService {
 
     Map<String, Object> deleteByIngestVersionRequest(String ingestVersion) {
         return Map.of(
-                "query", Map.of("term", Map.of("ingest_version", ingestVersion))
+                "query", exactTermFilter("ingest_version", ingestVersion)
         );
+    }
+
+    Map<String, Object> listBySourceDocumentRequest(Long documentId, String ingestVersion, int maxResults) {
+        List<Map<String, Object>> filters = new ArrayList<>();
+        filters.add(exactTermFilter("source_doc_id", documentId.toString()));
+        if (StringUtils.hasText(ingestVersion)) {
+            filters.add(exactTermFilter("ingest_version", ingestVersion));
+        }
+        return Map.of(
+                "size", maxResults,
+                "query", Map.of("bool", Map.of("filter", filters))
+        );
+    }
+
+    private Map<String, Object> exactTermFilter(String field, String value) {
+        return Map.of("bool", Map.of(
+                "should", List.of(
+                        Map.of("term", Map.of(field, value)),
+                        Map.of("term", Map.of(field + ".keyword", value))
+                ),
+                "minimum_should_match", 1
+        ));
+    }
+
+    private Map<String, Object> exactTermsFilter(String field, List<String> values) {
+        return Map.of("bool", Map.of(
+                "should", List.of(
+                        Map.of("terms", Map.of(field, values)),
+                        Map.of("terms", Map.of(field + ".keyword", values))
+                ),
+                "minimum_should_match", 1
+        ));
     }
 
     @SuppressWarnings("unchecked")
