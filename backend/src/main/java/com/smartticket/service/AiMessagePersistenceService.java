@@ -36,6 +36,12 @@ public class AiMessagePersistenceService {
 
     @Async("aiMessagePersistExecutor")
     public void saveMessageFeedback(Long userId, String sessionId, long dispatchedAtNanos) {
+        saveMessageFeedback(userId, sessionId, dispatchedAtNanos, null, null);
+    }
+
+    @Async("aiMessagePersistExecutor")
+    public void saveMessageFeedback(Long userId, String sessionId, long dispatchedAtNanos,
+                                    String experimentId, String requestId) {
         long startedAtNanos = System.nanoTime();
         boolean success = false;
         try {
@@ -47,13 +53,22 @@ public class AiMessagePersistenceService {
                     new MessageFeedback(null, sessionId, userId, currentAiMessageCount, null));
             success = true;
         } finally {
-            logPersistenceMetrics("message_feedback", dispatchedAtNanos, startedAtNanos, success);
+            logPersistenceMetrics("message_feedback", dispatchedAtNanos, startedAtNanos, success,
+                    experimentId, requestId);
         }
     }
 
     @Async("aiMessagePersistExecutor")
     public void saveModelCallLog(Long userId, String sessionId, Long tokenUsage,
                                  Long ttftMs, Long totalDurationMs, long dispatchedAtNanos) {
+        saveModelCallLog(userId, sessionId, tokenUsage, ttftMs, totalDurationMs,
+                dispatchedAtNanos, null, null);
+    }
+
+    @Async("aiMessagePersistExecutor")
+    public void saveModelCallLog(Long userId, String sessionId, Long tokenUsage,
+                                 Long ttftMs, Long totalDurationMs, long dispatchedAtNanos,
+                                 String experimentId, String requestId) {
         long startedAtNanos = System.nanoTime();
         boolean success = false;
         try {
@@ -69,16 +84,21 @@ public class AiMessagePersistenceService {
             modelCallLogService.save(modelCallLog);
             success = true;
         } finally {
-            logPersistenceMetrics("model_call_log", dispatchedAtNanos, startedAtNanos, success);
+            logPersistenceMetrics("model_call_log", dispatchedAtNanos, startedAtNanos, success,
+                    experimentId, requestId);
         }
     }
 
     private void logPersistenceMetrics(String operation,
                                        long dispatchedAtNanos,
                                        long startedAtNanos,
-                                       boolean success) {
+                                       boolean success,
+                                       String experimentId,
+                                       String requestId) {
         long finishedAtNanos = System.nanoTime();
-        log.info("AI消息附属持久化指标: operation={}, queueWaitMs={}, durationMs={}, success={}",
+        log.info("AI消息附属持久化指标: experimentId={}, requestId={}, operation={}, queueWaitMs={}, durationMs={}, success={}",
+                experimentId,
+                requestId,
                 operation,
                 toMillis(startedAtNanos - dispatchedAtNanos),
                 toMillis(finishedAtNanos - startedAtNanos),

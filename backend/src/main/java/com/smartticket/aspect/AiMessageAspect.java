@@ -33,7 +33,8 @@ public class AiMessageAspect {
         long dispatchedAtNanos = System.nanoTime();
         aiMessagePersistenceService.saveModelCallLog(
                 userId, sessionId, tokenUsage, metrics.ttftMs(), metrics.totalMs(),
-                dispatchedAtNanos);
-        aiMessagePersistenceService.saveMessageFeedback(userId, sessionId, dispatchedAtNanos);
+                dispatchedAtNanos, metrics.experimentId(), metrics.requestId());
+        aiMessagePersistenceService.saveMessageFeedback(
+                userId, sessionId, dispatchedAtNanos, metrics.experimentId(), metrics.requestId());
     }
 }

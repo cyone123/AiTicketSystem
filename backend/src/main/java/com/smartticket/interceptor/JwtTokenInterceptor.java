@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.lang.Nullable;
 
 @Component
 @Slf4j
@@ -36,5 +37,13 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
             return false;
         }
 
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest request,
+                                HttpServletResponse response,
+                                Object handler,
+                                @Nullable Exception ex) {
+        BaseContext.removeCurrentId();
     }
 }

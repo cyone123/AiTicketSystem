@@ -1,10 +1,25 @@
 package com.smartticket.ai.metrics;
 
+import com.smartticket.config.BenchmarkExperimentContextFilter;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ChatMetricsTest {
+
+    @Test
+    void capturesExperimentIdWhenMetricsAreCreated() {
+        MDC.put(BenchmarkExperimentContextFilter.MDC_KEY, "exp-20260802-a");
+        ChatMetrics metrics;
+        try {
+            metrics = ChatMetrics.forOnlineChat("req-exp", 7L, "88", "qwen-max");
+        } finally {
+            MDC.remove(BenchmarkExperimentContextFilter.MDC_KEY);
+        }
+
+        assertThat(metrics.snapshot().experimentId()).isEqualTo("exp-20260802-a");
+    }
 
     @Test
     void derivesTtftAndTotalDurationAfterFinish() {

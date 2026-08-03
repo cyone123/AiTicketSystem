@@ -135,3 +135,93 @@ Mock policy reset 与 resilience reset 职责不同：前者恢复故障参数�
 - 索引吞吐：总 chunk 数除以批次提交到最后任务完成的墙钟时间。
 
 并发 embedding 的 `embeddingDurationMs` 是各批次工作耗时累加值，不能作为墙钟吞吐分母。
+
+## 5. Locust 场景
+
+从仓库根目录安装依赖：
+
+```powershell
+python -m pip install -r benchmark/requirements-locust.txt
+python -m pip install -r benchmark/tools/requirements.txt
+```
+
+目前提供四个可直接运行的场景：
+
+- `chat_capacity.py`：登录、创建独立会话、完整消费 `/chat` 流，分别记录客户端 TTFT、响应头和 stream-close；
+- `fault_injection.py`：运行前重置并切换指定 Mock 模型，结束时导出 Retry、timeout、fallback 和 CircuitBreaker 快照；
+- `ticket_capacity.py`：创建、查询、分派、回复、关闭的混合容量流量；
+- `ticket_hotspot.py`：多个用户争用少量工单，区分状态机 winner 与业务冲突；
+- `step_shape.py`：可与任一场景组合，默认依次运行 5/10/20/50 并发档。
+
+参数和可复制命令见 [locustfiles/ENVIRONMENT.md](./locustfiles/ENVIRONMENT.md)。Locust CSV 的
+`/chat TTFT` 和 `/chat stream-close` 是人为上报的完整流指标；`/chat [headers]` 只测到响应头，不能
+拿它作为对话端到端延迟。
+
+## 6. 一轮实验的观测工件
+
+每轮使用唯一且安全的实验 ID（允许字母、数字、`.`、`_`、`:`、`-`，最长 128 字符）。Locust 会将它
+作为 `X-Benchmark-Experiment-Id` 发送；benchmark profile 会将其冻结进 `ChatMetricsSnapshot`，使
+Servlet 线程、Reactor 流和异步持久化日志可以关联。benchmark profile 默认将日志写到
+`benchmark/results/backend.log`，可在启动前用 `BENCHMARK_LOG_FILE` 改成单轮文件。
+
+先记录不可变环境信息；敏感参数会被递归脱敏：
+
+```powershell
+$run = 'chat-c20-r1'
+$out = "benchmark/results/$run"
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+python -m benchmark.tools.experiment_manifest --repo . --output "$out/manifest.json" `
+  -p "experimentId=$run" -p 'scenario=conversation' -p 'concurrency=20' `
+  -p 'model=default' -p 'streamIdleTimeoutMs=3000'
+```
+
+压测期间另开终端采样 Java 进程资源和模型韧性状态。`BENCHMARK_ADMIN_TOKEN` 默认保存原始 JWT；只有
+代理明确要求时才设置 `BENCHMARK_AUTHORIZATION_PREFIX='Bearer '`：
+
+```powershell
+$env:BENCHMARK_ADMIN_TOKEN = '<raw-admin-jwt>'
+python -m benchmark.tools.resource_sampler --port 8080 --interval 1 --duration 600 `
+  --output "$out/resources.csv" `
+  --resilience-url 'http://localhost:8080/benchmark/resilience/models' `
+  --resilience-output "$out/resilience.jsonl"
+```
+
+资源 CSV 包含进程/系统 CPU、RSS/VMS、线程、句柄及系统内存。resilience JSONL 包含模型级执行、重试、
+空闲超时、快速拒绝、降级和熔断状态迁移计数。采样器每次启动都会重建输出，避免混入上一轮数据。
+
+## 7. 日志聚合与模型超时观测
+
+日志聚合器识别 `主对话响应指标` 和 `AI消息附属持久化指标`，可按实验 ID、场景、模型、状态及 UTC
+时间窗过滤，输出成功率、错误分类、timeout 数、观测吞吐，以及全部数值字段的 P50/P95/P99/均值/极值：
+
+```powershell
+python -m benchmark.tools.log_aggregator benchmark/results/backend.log `
+  --experiment-id $run --scene ONLINE --output "$out/log-summary.json"
+```
+
+模型 timeout 不能只看客户端失败率，应至少交叉核对：
+
+- `log-summary.json` 中失败样本的 `errorCounts.TIMEOUT` / `timeoutCount`；
+- `resilience.jsonl` 或故障场景终态快照中的 `timeoutEvents`、`retryEvents`、`fallbackTriggers`；
+- TTFT 与 stream-close 的 Locust 分位数，以及服务端 `ttftMs` / `totalMs`；
+- timeout 前已经输出 token 的请求不得重试或降级，以免客户端收到重复正文。
+
+验证首 token 前超时可把故障模型切到 `HANG`，并保证客户端 read timeout 大于服务端
+`BENCHMARK_MODEL_STREAM_IDLE_TIMEOUT_MS` 及完整重试/降级预算。
+
+## 8. 生成报告
+
+报告渲染器只引用已有工件；缺失项写成 `N/A`，不会自动编造简历数字：
+
+```powershell
+python -m benchmark.tools.render_report --manifest "$out/manifest.json" `
+  --locust-stats "$out/chat-c20-r1_stats.csv" `
+  --log-summary "$out/log-summary.json" `
+  --resources "$out/resources.csv" `
+  --resilience "$out/resilience.jsonl" `
+  --output "$out/report.md"
+```
+
+多轮并发档可重复传 `--locust-stats`、`--resources` 和 `--resilience`。报告模板位于
+[report-template.md](./report-template.md)；只有在 manifest 中显式登记、且来源与实验条件可追溯的结论和
+“简历候选数字”才会进入最终章节。

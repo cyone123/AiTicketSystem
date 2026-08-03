@@ -2,6 +2,9 @@ package com.smartticket.ai.metrics;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+
+import com.smartticket.config.BenchmarkExperimentContextFilter;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -19,6 +22,7 @@ public class ChatMetrics {
 
     /** 场景：ONLINE（在线对话） / EVALUATION（离线评测） */
     private final String scene;
+    private final String experimentId;
     private final String requestId;
     private final Long userId;
     private final String sessionId;
@@ -50,6 +54,7 @@ public class ChatMetrics {
 
     private ChatMetrics(String scene, String requestId, Long userId, String sessionId, String requestedModelId) {
         this.scene = scene;
+        this.experimentId = MDC.get(BenchmarkExperimentContextFilter.MDC_KEY);
         this.requestId = requestId;
         this.userId = userId;
         this.sessionId = sessionId;
@@ -125,7 +130,7 @@ public class ChatMetrics {
         if (!logged.compareAndSet(false, true)) {
             return;
         }
-        String message = "主对话响应指标: scene={}, requestId={}, userId={}, sessionId={}, requestedModelId={}, "
+        String message = "主对话响应指标: experimentId={}, scene={}, requestId={}, userId={}, sessionId={}, requestedModelId={}, "
                 + "actualModelId={}, status={}, modelAttempts={}, ttftMs={}, modelTtftMs={}, memoryLoadMs={}, "
                 + "retrievalMs={}, generationMs={}, totalMs={}, chunkCount={}, answerChars={}, charsPerSecond={}, "
                 + "inputTokens={}, outputTokens={}, totalTokens={}, outputTokensPerSecond={}, errorMessage={}";
@@ -134,7 +139,7 @@ public class ChatMetrics {
         synchronized (this) {
             failed = "FAILED".equals(status);
             args = new Object[]{
-                    scene, requestId, userId, sessionId, requestedModelId,
+                    experimentId, scene, requestId, userId, sessionId, requestedModelId,
                     actualModelId, status, modelAttempts, getTtftMs(), getModelTtftMs(), toMillis(memoryLoadNanos),
                     toMillis(retrievalNanos), getGenerationMs(), getTotalMs(), chunkCount, answerChars, ratePerSecond(answerChars, getGenerationMs()),
                     nullIfUnset(inputTokens), nullIfUnset(outputTokens), nullIfUnset(totalTokens),
@@ -150,7 +155,7 @@ public class ChatMetrics {
 
     /** 生成不可变快照，供落库等下游使用 */
     public synchronized ChatMetricsSnapshot snapshot() {
-        return new ChatMetricsSnapshot(requestId, actualModelId, status, modelAttempts,
+        return new ChatMetricsSnapshot(experimentId, requestId, actualModelId, status, modelAttempts,
                 getTtftMs(), getModelTtftMs(), getGenerationMs(), getTotalMs());
     }
 

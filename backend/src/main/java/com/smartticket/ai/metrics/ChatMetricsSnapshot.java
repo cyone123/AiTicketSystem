@@ -7,6 +7,7 @@ package com.smartticket.ai.metrics;
  * 遇到 null 实参不会匹配（AspectJ 语义），把可空的 ttft 等包在非空对象里可以规避该坑。
  */
 public record ChatMetricsSnapshot(
+        String experimentId,
         String requestId,
         String actualModelId,
         String status,
@@ -16,4 +17,15 @@ public record ChatMetricsSnapshot(
         Long generationMs,
         Long totalMs
 ) {
+    public ChatMetricsSnapshot(String requestId,
+                               String actualModelId,
+                               String status,
+                               int modelAttempts,
+                               Long ttftMs,
+                               Long modelTtftMs,
+                               Long generationMs,
+                               Long totalMs) {
+        this(null, requestId, actualModelId, status, modelAttempts,
+                ttftMs, modelTtftMs, generationMs, totalMs);
+    }
 }

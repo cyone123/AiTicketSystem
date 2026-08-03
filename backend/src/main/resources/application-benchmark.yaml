@@ -32,6 +32,13 @@ ai:
   resilience:
     stream-idle-timeout-ms: ${BENCHMARK_MODEL_STREAM_IDLE_TIMEOUT_MS:3000}
 
+logging:
+  file:
+    # 统一落盘，压测结束后由 benchmark/tools/log_aggregator.py 按实验 ID 聚合。
+    name: ${BENCHMARK_LOG_FILE:../benchmark/results/backend.log}
+  pattern:
+    level: "%5p [experimentId=%X{benchmarkExperimentId}]"
+
 spring:
   datasource:
     url: ${BENCHMARK_MYSQL_URL:jdbc:mysql://localhost:3306/ai_ticket_benchmark}
