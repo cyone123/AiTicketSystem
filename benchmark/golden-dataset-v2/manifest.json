@@ -1,0 +1,58 @@
+{
+  "dataset": {
+    "name": "enterprise-policy-it-golden-120",
+    "description": "企业制度与IT服务多知识库压力评估集；包含v1回归层和四类检索挑战。",
+    "version": 2,
+    "expectedCaseCount": 120,
+    "expectedNewCaseCount": 70,
+    "expectedDocumentCount": 24,
+    "expectedChunkCount": 284
+  },
+  "baseDataset": {
+    "directory": "../golden-dataset-v1",
+    "name": "enterprise-policy-it-golden-50",
+    "version": 1,
+    "casesSha256": "EF7F98294A9BB591E9B2E613873A4501DF14881A5382879F140D8A933FCE23F7",
+    "manifestSha256": "832333F87AFAEE891FF75EADA382C754CEAE33C472A0F8AB9D55641E2D6D2097"
+  },
+  "knowledgeBases": [
+    {
+      "key": "enterprise-policy",
+      "name": "GT-企业制度-v2",
+      "description": "企业制度v2压力语料：考勤、休假、费用、采购、安全及其历史/作用域/FAQ干扰。",
+      "documents": [
+        {"key": "enterprise-work-attendance", "title": "gt_enterprise_work_attendance_v2.txt", "file": "../golden-dataset-v1/corpus/enterprise_work_attendance.txt"},
+        {"key": "enterprise-leave-travel", "title": "gt_enterprise_leave_travel_v2.txt", "file": "../golden-dataset-v1/corpus/enterprise_leave_travel.txt"},
+        {"key": "enterprise-expense-procurement", "title": "gt_enterprise_expense_procurement_v2.txt", "file": "../golden-dataset-v1/corpus/enterprise_expense_procurement.txt"},
+        {"key": "enterprise-security-compliance", "title": "gt_enterprise_security_compliance_v2.txt", "file": "../golden-dataset-v1/corpus/enterprise_security_compliance.txt"},
+        {"key": "enterprise-work-attendance-hard-negatives", "title": "gt_enterprise_work_attendance_hard_negatives_v2.txt", "file": "corpus/enterprise_work_attendance_hard_negatives.txt"},
+        {"key": "enterprise-leave-travel-hard-negatives", "title": "gt_enterprise_leave_travel_hard_negatives_v2.txt", "file": "corpus/enterprise_leave_travel_hard_negatives.txt"},
+        {"key": "enterprise-expense-hard-negatives", "title": "gt_enterprise_expense_hard_negatives_v2.txt", "file": "corpus/enterprise_expense_hard_negatives.txt"},
+        {"key": "enterprise-security-hard-negatives", "title": "gt_enterprise_security_hard_negatives_v2.txt", "file": "corpus/enterprise_security_hard_negatives.txt"},
+        {"key": "enterprise-policy-legacy", "title": "gt_enterprise_policy_legacy_v2.txt", "file": "corpus/enterprise_policy_legacy.txt"},
+        {"key": "enterprise-policy-scope", "title": "gt_enterprise_policy_scope_v2.txt", "file": "corpus/enterprise_policy_scope.txt"},
+        {"key": "enterprise-policy-faq", "title": "gt_enterprise_policy_faq_v2.txt", "file": "corpus/enterprise_policy_faq.txt"},
+        {"key": "enterprise-policy-exceptions", "title": "gt_enterprise_policy_exceptions_v2.txt", "file": "corpus/enterprise_policy_exceptions.txt"}
+      ]
+    },
+    {
+      "key": "it-service",
+      "name": "GT-IT服务-v2",
+      "description": "IT服务v2压力语料：账号、网络、协作、服务台及历史/作用域/同词/FAQ干扰。",
+      "documents": [
+        {"key": "it-identity-access", "title": "gt_it_identity_access_v2.txt", "file": "../golden-dataset-v1/corpus/it_identity_access.txt"},
+        {"key": "it-network-device", "title": "gt_it_network_device_v2.txt", "file": "../golden-dataset-v1/corpus/it_network_device.txt"},
+        {"key": "it-collaboration-software", "title": "gt_it_collaboration_software_v2.txt", "file": "../golden-dataset-v1/corpus/it_collaboration_software.txt"},
+        {"key": "it-service-management", "title": "gt_it_service_management_v2.txt", "file": "../golden-dataset-v1/corpus/it_service_management.txt"},
+        {"key": "it-identity-hard-negatives", "title": "gt_it_identity_hard_negatives_v2.txt", "file": "corpus/it_identity_hard_negatives.txt"},
+        {"key": "it-network-hard-negatives", "title": "gt_it_network_hard_negatives_v2.txt", "file": "corpus/it_network_hard_negatives.txt"},
+        {"key": "it-collaboration-hard-negatives", "title": "gt_it_collaboration_hard_negatives_v2.txt", "file": "corpus/it_collaboration_hard_negatives.txt"},
+        {"key": "it-service-hard-negatives", "title": "gt_it_service_hard_negatives_v2.txt", "file": "corpus/it_service_hard_negatives.txt"},
+        {"key": "it-legacy-runbook", "title": "gt_it_legacy_runbook_v2.txt", "file": "corpus/it_legacy_runbook.txt"},
+        {"key": "it-ticket-scope", "title": "gt_it_ticket_scope_v2.txt", "file": "corpus/it_ticket_scope.txt"},
+        {"key": "it-keyword-collision", "title": "gt_it_keyword_collision_v2.txt", "file": "corpus/it_keyword_collision.txt"},
+        {"key": "it-partial-faq", "title": "gt_it_partial_faq_v2.txt", "file": "corpus/it_partial_faq.txt"}
+      ]
+    }
+  ]
+}
