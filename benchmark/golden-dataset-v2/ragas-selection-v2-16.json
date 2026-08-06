@@ -1,0 +1,40 @@
+{
+  "name": "enterprise-policy-it-golden-v2-ragas-16-selection",
+  "sourceDatasetId": 3,
+  "sourceDatasetName": "enterprise-policy-it-golden-120",
+  "sourceDatasetVersion": 2,
+  "activeCaseCount": 16,
+  "selectionPolicy": {
+    "baselineRegression": ["G002", "G031", "G034"],
+    "vectorSemantic": ["G051", "G064"],
+    "bm25Lexical": ["G067", "G079"],
+    "hybridComplementary": ["G083", "G095"],
+    "rerankHardNegative": ["G099", "G111", "G114"],
+    "ticketEscalation": ["G115", "G116"],
+    "noAnswer": ["G118", "G119"],
+    "holdoutCases": ["G064", "G079", "G095", "G111"],
+    "notes": "固定16条质量子集：覆盖基线、四个检索cohort、LOCAL_KB/TICKET_ESCALATION/NO_ANSWER三类路由，并纳入4条HOLDOUT；四组RAG消融使用完全相同的案例、Prompt和RAGAS指标。"
+  },
+  "selectedGoldIds": [
+    "G002", "G031", "G034", "G051", "G064", "G067", "G079", "G083",
+    "G095", "G099", "G111", "G114", "G115", "G116", "G118", "G119"
+  ],
+  "expectedDistribution": {
+    "route": {
+      "LOCAL_KB": 12,
+      "TICKET_ESCALATION": 2,
+      "NO_ANSWER": 2
+    },
+    "cohort": {
+      "BASELINE_REGRESSION": 3,
+      "VECTOR_SEMANTIC": 2,
+      "BM25_LEXICAL": 2,
+      "HYBRID_COMPLEMENTARY": 2,
+      "RERANK_HARD_NEGATIVE": 3,
+      "TICKET_ESCALATION": 2,
+      "NO_ANSWER": 2
+    },
+    "holdout": 4
+  },
+  "ragasMetrics": ["faithfulness", "answer_correctness", "context_recall"]
+}

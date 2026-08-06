@@ -1,0 +1,47 @@
+{
+  "name": "enterprise-policy-it-golden-v2-formal-50-selection",
+  "sourceDatasetId": 3,
+  "sourceDatasetName": "enterprise-policy-it-golden-120",
+  "sourceDatasetVersion": 2,
+  "activeCaseCount": 50,
+  "selectionPolicy": {
+    "baselineLocalKb": 14,
+    "baselineTicketEscalation": 3,
+    "baselineNoAnswer": 3,
+    "cohortCasesEach": 6,
+    "addedTicketEscalation": 3,
+    "addedNoAnswer": 3,
+    "holdoutCases": 5,
+    "notes": "保留每个消融 cohort 的单证据、双证据、跨库/边界与 HOLDOUT 代表；关闭同主题同证据的重复改写题。完整 v2 仍保留作归档。"
+  },
+  "selectedGoldIds": [
+    "G002", "G003", "G006", "G009", "G012", "G013", "G016", "G021", "G026", "G030", "G031", "G033", "G034", "G036",
+    "G037", "G039", "G041", "G044", "G046", "G050",
+    "G051", "G053", "G055", "G057", "G059", "G064",
+    "G067", "G069", "G072", "G075", "G079", "G082",
+    "G083", "G085", "G087", "G090", "G095", "G098",
+    "G099", "G100", "G103", "G107", "G111", "G114",
+    "G115", "G116", "G117", "G118", "G119", "G120"
+  ],
+  "expectedDistribution": {
+    "route": {
+      "LOCAL_KB": 38,
+      "TICKET_ESCALATION": 6,
+      "NO_ANSWER": 6
+    },
+    "cohort": {
+      "BASELINE_REGRESSION": 20,
+      "VECTOR_SEMANTIC": 6,
+      "BM25_LEXICAL": 6,
+      "HYBRID_COMPLEMENTARY": 6,
+      "RERANK_HARD_NEGATIVE": 6,
+      "TICKET_ESCALATION": 3,
+      "NO_ANSWER": 3
+    },
+    "calibrationSplit": {
+      "BASELINE": 20,
+      "DEV": 25,
+      "HOLDOUT": 5
+    }
+  }
+}

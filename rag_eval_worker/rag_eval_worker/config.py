@@ -33,7 +33,23 @@ class WorkerConfig:
     ragas_metrics: tuple[str, ...] = DEFAULT_RAGAS_METRICS
     ragas_language: str = "zh"
     ragas_timeout_seconds: float = 120.0
+    ragas_case_delay_seconds: float = 0.0
+    ragas_max_workers: int = 1
+    # Retry a judge/embedding metric batch after a transient provider error or
+    # an incomplete RAGAS row. This is separate from case_retries because the
+    # backend answer is already valid and should not be regenerated.
+    ragas_retries: int = 0
+    ragas_retry_delay_seconds: float = 5.0
     ragas_required: bool = True
+    # Number of evaluation cases allowed to be in flight at once. Keep the
+    # default conservative for existing runs; formal retrieval-only sweeps can
+    # raise this when the evaluated model/provider has enough quota.
+    case_concurrency: int = 1
+    # Retry a structured backend evaluation that returned an error message.
+    # This covers transient provider handshakes without changing the backend's
+    # own model-resilience policy.
+    case_retries: int = 0
+    case_retry_delay_seconds: float = 2.0
 
 
 def load_config() -> WorkerConfig:
@@ -53,7 +69,14 @@ def load_config() -> WorkerConfig:
         ragas_metrics=_metrics_env(os.getenv("RAGAS_METRICS", ",".join(DEFAULT_RAGAS_METRICS))),
         ragas_language=os.getenv("RAGAS_LANGUAGE", "zh"),
         ragas_timeout_seconds=float(os.getenv("RAGAS_TIMEOUT_SECONDS", "120")),
+        ragas_case_delay_seconds=max(0.0, float(os.getenv("RAGAS_CASE_DELAY_SECONDS", "0"))),
+        ragas_max_workers=max(1, int(os.getenv("RAGAS_MAX_WORKERS", "1"))),
+        ragas_retries=max(0, int(os.getenv("RAGAS_RETRIES", "0"))),
+        ragas_retry_delay_seconds=max(0.0, float(os.getenv("RAGAS_RETRY_DELAY_SECONDS", "5"))),
         ragas_required=_bool_env("RAGAS_REQUIRED", True),
+        case_concurrency=max(1, int(os.getenv("RAG_EVAL_CASE_CONCURRENCY", "1"))),
+        case_retries=max(0, int(os.getenv("RAG_EVAL_CASE_RETRIES", "0"))),
+        case_retry_delay_seconds=max(0.0, float(os.getenv("RAG_EVAL_CASE_RETRY_DELAY_SECONDS", "2"))),
     )
 
 
@@ -93,6 +116,13 @@ def evaluator_snapshot(config: WorkerConfig) -> dict[str, object]:
         "embeddingModel": config.ragas_embedding_model,
         "embeddingBaseUrlHost": _host(config.ragas_embedding_base_url),
         "language": config.ragas_language,
+        "caseDelaySeconds": config.ragas_case_delay_seconds,
+        "ragasMaxWorkers": config.ragas_max_workers,
+        "ragasRetries": config.ragas_retries,
+        "ragasRetryDelaySeconds": config.ragas_retry_delay_seconds,
+        "caseConcurrency": config.case_concurrency,
+        "caseRetries": config.case_retries,
+        "caseRetryDelaySeconds": config.case_retry_delay_seconds,
         "workerVersion": config.worker_version,
     }
 

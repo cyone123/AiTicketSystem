@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import logging
+import time
 from typing import Any
 
 from .client import BackendClient
@@ -43,39 +45,34 @@ def run_once(client: BackendClient) -> bool:
             validate_ragas_config(client.config)
         cases = client.load_cases(run_id)
         LOG.info("Claimed run %s with %s cases", run_id, len(cases))
-        for case in cases:
-            evaluation = client.evaluate_case(case, model_id, run_id, prompt_snapshot)
-            metric_result = compute_case_metrics(case, evaluation)
-            optional_metrics, ragas_error = compute_optional_ragas_metrics(case, evaluation, client.config)
-            metrics = {**metric_result.metrics, **optional_metrics}
-            pass_flag = (
-                not evaluation.get("errorMessage")
-                and route_aware_pass(case, metrics, DEFAULT_THRESHOLDS)
-                and ragas_error is None
+        if client.config.case_concurrency <= 1 or len(cases) <= 1:
+            metrics_by_case = [
+                _evaluate_and_publish_case(client, case, model_id, run_id, prompt_snapshot)
+                for case in cases
+            ]
+        else:
+            LOG.info(
+                "Evaluating run %s with case concurrency=%s",
+                run_id,
+                client.config.case_concurrency,
             )
-            metrics_by_case.append(metrics)
-            error_message = evaluation.get("errorMessage")
-            if ragas_error:
-                ragas_note = "RAGAS_ERROR: " + ragas_error
-                error_message = f"{error_message}; {ragas_note}" if error_message else ragas_note
-            client.publish_result(
-                {
-                    "runId": run_id,
-                    "caseId": case["id"],
-                    "traceId": evaluation.get("traceId"),
-                    "answer": evaluation.get("answer"),
-                    "metrics": json.dumps(metrics, ensure_ascii=False, sort_keys=True),
-                    "passFlag": pass_flag,
-                    "latencyMs": evaluation.get("latencyMs"),
-                    "tokenUsage": evaluation.get("tokenUsage"),
-                    "routeDecision": evaluation.get("routeDecision"),
-                    "selectedKnowledgeBaseIds": evaluation.get("selectedKnowledgeBaseIds"),
-                    "retrievedChunkIds": evaluation.get("retrievedChunkIds"),
-                    "finalChunkIds": evaluation.get("finalChunkIds"),
-                    "errorMessage": error_message,
-                    "reviewStatus": "PENDING",
-                }
-            )
+            with ThreadPoolExecutor(
+                max_workers=client.config.case_concurrency,
+                thread_name_prefix="rag-eval-case",
+            ) as executor:
+                futures = [
+                    executor.submit(
+                        _evaluate_and_publish_case,
+                        client,
+                        case,
+                        model_id,
+                        run_id,
+                        prompt_snapshot,
+                    )
+                    for case in cases
+                ]
+                for future in as_completed(futures):
+                    metrics_by_case.append(future.result())
         aggregate = aggregate_metrics(metrics_by_case)
         for flag in (
             "retrieval_ground_truth_missing",
@@ -96,6 +93,108 @@ def run_once(client: BackendClient) -> bool:
         LOG.exception("Run %s failed", run_id)
         client.fail_run(run_id, str(exc))
         return False
+
+
+def _evaluate_and_publish_case(
+    client: BackendClient,
+    case: dict[str, Any],
+    model_id: str,
+    run_id: int,
+    prompt_snapshot: str,
+) -> dict[str, Any]:
+    """Evaluate and persist one case; safe to run in a worker thread.
+
+    BackendClient deliberately uses one-shot ``requests`` calls rather than a
+    shared mutable session, so each case can make independent HTTP calls. The
+    result order is not part of the run contract; aggregate metrics are
+    order-independent.
+    """
+    evaluation = _evaluate_with_retry(client, case, model_id, run_id, prompt_snapshot)
+    metric_result = compute_case_metrics(case, evaluation)
+    optional_metrics, ragas_error = _compute_ragas_with_retry(client, case, evaluation)
+    metrics = {**metric_result.metrics, **optional_metrics}
+    pass_flag = (
+        not evaluation.get("errorMessage")
+        and route_aware_pass(case, metrics, DEFAULT_THRESHOLDS)
+        and ragas_error is None
+    )
+    error_message = evaluation.get("errorMessage")
+    if ragas_error:
+        ragas_note = "RAGAS_ERROR: " + ragas_error
+        error_message = f"{error_message}; {ragas_note}" if error_message else ragas_note
+    client.publish_result(
+        {
+            "runId": run_id,
+            "caseId": case["id"],
+            "traceId": evaluation.get("traceId"),
+            "answer": evaluation.get("answer"),
+            "metrics": json.dumps(metrics, ensure_ascii=False, sort_keys=True),
+            "passFlag": pass_flag,
+            "latencyMs": evaluation.get("latencyMs"),
+            "tokenUsage": evaluation.get("tokenUsage"),
+            "routeDecision": evaluation.get("routeDecision"),
+            "selectedKnowledgeBaseIds": evaluation.get("selectedKnowledgeBaseIds"),
+            "retrievedChunkIds": evaluation.get("retrievedChunkIds"),
+            "finalChunkIds": evaluation.get("finalChunkIds"),
+            "errorMessage": error_message,
+            "reviewStatus": "PENDING",
+        }
+    )
+    if client.config.enable_ragas and client.config.ragas_case_delay_seconds > 0:
+        time.sleep(client.config.ragas_case_delay_seconds)
+    return metrics
+
+
+def _compute_ragas_with_retry(
+    client: BackendClient,
+    case: dict[str, Any],
+    evaluation: dict[str, Any],
+) -> tuple[dict[str, Any], str | None]:
+    """Retry only the judge batch; do not regenerate an already-valid answer."""
+    attempts = max(1, client.config.ragas_retries + 1)
+    for attempt in range(1, attempts + 1):
+        metrics, error = compute_optional_ragas_metrics(case, evaluation, client.config)
+        if error is None or attempt >= attempts:
+            return metrics, error
+        delay = client.config.ragas_retry_delay_seconds * attempt
+        LOG.warning(
+            "Case %s RAGAS evaluation failed (attempt %s/%s); retrying in %.1fs: %s",
+            case.get("id"),
+            attempt,
+            attempts,
+            delay,
+            str(error)[:240],
+        )
+        if delay > 0:
+            time.sleep(delay)
+    return {}, "RAGAS retry loop exhausted"
+
+
+def _evaluate_with_retry(
+    client: BackendClient,
+    case: dict[str, Any],
+    model_id: str,
+    run_id: int,
+    prompt_snapshot: str,
+) -> dict[str, Any]:
+    attempts = max(1, client.config.case_retries + 1)
+    for attempt in range(1, attempts + 1):
+        evaluation = client.evaluate_case(case, model_id, run_id, prompt_snapshot)
+        error_message = evaluation.get("errorMessage")
+        if not error_message or attempt >= attempts:
+            return evaluation
+        delay = client.config.case_retry_delay_seconds * attempt
+        LOG.warning(
+            "Case %s evaluation returned an error (attempt %s/%s); retrying in %.1fs: %s",
+            case.get("id"),
+            attempt,
+            attempts,
+            delay,
+            str(error_message)[:240],
+        )
+        if delay > 0:
+            time.sleep(delay)
+    raise RuntimeError(f"Case {case.get('id')} evaluation retry loop exhausted")
 
 
 def main() -> None:

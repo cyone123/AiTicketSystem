@@ -75,3 +75,16 @@ python benchmark\golden-dataset-v2\dataset_tool.py apply `
 RRF 至少比最佳单通道高 0.10，重排 cohort 要求 Candidate Recall@12 ≥ 0.90 且最终
 Context Recall/Precision 各提升至少 0.10。若未达到目标，应调整干扰密度并重新生成
 解析快照，而不是修改 v1 回归层。
+
+## 正式实验启用子集
+
+完整 v2（120 条）作为黄金归档保留；正式 RAG 消融使用
+[`formal-selection-v2-50.json`](formal-selection-v2-50.json) 中的 50 条启用样例。
+选择集保留 38 条 `LOCAL_KB`、6 条 `TICKET_ESCALATION`、6 条 `NO_ANSWER`，四个
+检索 cohort 各 6 条，并保留 5 条 HOLDOUT。其余 70 条仅关闭 `enabled`，不删除案例或
+语料，后续需要扩展实验时可重新启用。
+
+RAGAS 质量子集固定在 [`ragas-selection-v2-16.json`](ragas-selection-v2-16.json)：共 16 条，
+包含 12 条 `LOCAL_KB`、2 条 `TICKET_ESCALATION`、2 条 `NO_ANSWER`，覆盖基线、四个检索
+cohort 和 4 条 HOLDOUT。四组质量实验只评估 `faithfulness`、`answer_correctness`、
+`context_recall`；非 `LOCAL_KB` 案例不计算需要知识库上下文的两个指标。

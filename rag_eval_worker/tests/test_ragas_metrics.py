@@ -88,6 +88,49 @@ def test_no_answer_case_skips_context_metrics():
     assert metrics["answer_correctness"] == pytest.approx(0.95)
 
 
+def test_ticket_escalation_case_skips_context_metrics():
+    case = {
+        "question": "请创建VPN故障工单并升级服务台。",
+        "expectedAnswer": "收集故障信息后创建工单，再根据工单号联系服务台。",
+        "expectedRoute": "TICKET_ESCALATION",
+    }
+    evaluation = {"answer": "我会先收集故障信息并创建工单，再联系服务台。"}
+
+    def runner(_case, _evaluation, _config, include_context_metrics):
+        assert include_context_metrics is False
+        return {"factual_correctness": 1.0, "semantic_similarity": 0.8}
+
+    metrics, error = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    assert error is None
+    assert "faithfulness" not in metrics
+    assert "ragas_context_recall" not in metrics
+    assert metrics["answer_correctness"] == pytest.approx(0.95)
+
+
+def test_ragas_mode_annotated_factual_correctness_is_normalized():
+    case = {
+        "question": "如何重置密码？",
+        "expectedAnswer": "通过服务台完成身份验证后重置。",
+        "expectedRoute": "LOCAL_KB",
+    }
+    evaluation = {
+        "answer": "请通过服务台并完成身份验证后重置密码。",
+        "finalContexts": [{"text": "密码重置需要联系服务台并完成身份验证。"}],
+    }
+
+    def runner(*_args):
+        return {
+            "factual_correctness(mode=f1)": 0.8,
+            "semantic_similarity": 0.9,
+            "faithfulness": 0.9,
+            "context_recall": 0.8,
+        }
+
+    metrics, error = compute_optional_ragas_metrics(case, evaluation, configured_worker(), runner=runner)
+    assert error is None
+    assert metrics["answer_correctness"] == pytest.approx(0.825)
+
+
 def test_case_ragas_exception_isolated():
     case = {
         "question": "学生请假需要哪些步骤？",
@@ -107,3 +150,30 @@ def test_case_ragas_exception_isolated():
     assert error is not None
     assert "Bearer" not in error
     assert "secret-token" not in error
+
+
+def test_partial_ragas_row_is_failed_closed_for_retry():
+    case = {
+        "question": "如何重置密码？",
+        "expectedAnswer": "通过服务台完成身份验证后重置。",
+        "expectedRoute": "LOCAL_KB",
+    }
+    evaluation = {
+        "answer": "请通过服务台完成身份验证后重置。",
+        "finalContexts": [{"text": "密码重置需要联系服务台并完成身份验证。"}],
+    }
+
+    metrics, error = compute_optional_ragas_metrics(
+        case,
+        evaluation,
+        configured_worker(),
+        runner=lambda *_args: {
+            "ragas_context_recall": 0.8,
+            "factual_correctness": 0.8,
+            "semantic_similarity": 0.9,
+        },
+    )
+
+    assert metrics == {}
+    assert error is not None
+    assert "faithfulness" in error
