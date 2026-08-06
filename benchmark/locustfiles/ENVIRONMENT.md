@@ -6,6 +6,21 @@
 python -m pip install -r benchmark/requirements-locust.txt
 ```
 
+也可以用仓库 runner 统一生成 manifest、并行资源采样和 Locust 工件；它会从显式的
+`-Username/-Password` 注入普通用户与管理员控制面的凭据：
+
+```powershell
+pwsh -NoProfile -File benchmark/run-locust-experiment.ps1 `
+  -RunId chat-c20-r1 `
+  -LocustFiles 'benchmark/locustfiles/chat_capacity.py' `
+  -BaseUrl http://localhost:8081 -Users 20 -SpawnRate 10 -Duration 10m `
+  -Username admin -Password '<benchmark-password>'
+```
+
+`ticket_capacity.py` 和 `ticket_hotspot.py` 会把预期的业务状态冲突记为 Locust failure，方便计算
+winner/conflict；此类场景使用 `-AllowLocustFailures` 保留结果并继续完成资源采样。不要把这些
+`Result.code=0` 与 HTTP/超时故障混为一谈。
+
 通用参数：
 
 | 环境变量 | 默认值 | 说明 |
