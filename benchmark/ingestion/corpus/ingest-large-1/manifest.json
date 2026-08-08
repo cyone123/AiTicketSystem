@@ -1,0 +1,16 @@
+{
+  "expectedTotalChunks": null,
+  "files": [
+    {
+      "byteSize": 191824,
+      "expectedChunkCount": null,
+      "name": "ingest-large-1-001.txt",
+      "sha256": "bcb88a8cc4116e48b11df306bfca4df483396388898687d54b4f4d98b57a8e34"
+    }
+  ],
+  "generatorVersion": "1.0.1",
+  "name": "ingest-large-1",
+  "purpose": "single-large-document in-flight tuning",
+  "schemaVersion": "1.0",
+  "seed": 20260728
+}

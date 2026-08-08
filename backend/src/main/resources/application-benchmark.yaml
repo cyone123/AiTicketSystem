@@ -1,6 +1,6 @@
 benchmark:
   mock:
-    enabled: true
+    enabled: ${BENCHMARK_MOCK_ENABLED:true}
     first-token-delay-ms: ${BENCHMARK_FIRST_TOKEN_DELAY_MS:80}
     token-interval-ms: ${BENCHMARK_TOKEN_INTERVAL_MS:20}
     token-count: ${BENCHMARK_TOKEN_COUNT:32}
@@ -47,6 +47,9 @@ spring:
   data:
     redis:
       database: ${BENCHMARK_REDIS_DATABASE:15}
+  servlet:
+    multipart:
+      location: ${BENCHMARK_UPLOAD_LOCATION:../benchmark/results/uploads/}
 
 langchain4j:
   open-ai:
@@ -55,7 +58,9 @@ langchain4j:
     chat-model:
       api-key: benchmark-unused
     embedding-model:
-      api-key: benchmark-unused
+      api-key: ${BENCHMARK_REAL_EMBEDDING_API_KEY:benchmark-unused}
+      base-url: ${BENCHMARK_REAL_EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      model-name: ${BENCHMARK_REAL_EMBEDDING_MODEL:text-embedding-v4}
 
 embedding-store:
   host: ${BENCHMARK_PGVECTOR_HOST:localhost}

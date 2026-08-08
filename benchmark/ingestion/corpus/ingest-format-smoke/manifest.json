@@ -1,0 +1,34 @@
+{
+  "expectedTotalChunks": 4,
+  "files": [
+    {
+      "byteSize": 61,
+      "expectedChunkCount": 1,
+      "name": "format-smoke.txt",
+      "sha256": "6f92f92dfc088dbc0698b31abf4dc605003d5ea9a8d3028d618685e3cbbcbcae"
+    },
+    {
+      "byteSize": 84,
+      "expectedChunkCount": 1,
+      "name": "format-smoke.md",
+      "sha256": "4a9ebcad748cc68182d33f8d572673bfffad75476bb8606ac4f3a6b74bfe63ee"
+    },
+    {
+      "byteSize": 635,
+      "expectedChunkCount": 1,
+      "name": "format-smoke.pdf",
+      "sha256": "c9210e5274b1cfd75e89ccbe3188cbd135731eb9d0c5baebb216361d8fc0299c"
+    },
+    {
+      "byteSize": 881,
+      "expectedChunkCount": 1,
+      "name": "format-smoke.docx",
+      "sha256": "22dc6fb2c9f6449bb418e9d753a9790531e59305d2caf79b10eb11968d69ce80"
+    }
+  ],
+  "generatorVersion": "1.0.1",
+  "name": "ingest-format-smoke",
+  "purpose": "multi-format parser correctness smoke only",
+  "schemaVersion": "1.0",
+  "seed": 20260728
+}

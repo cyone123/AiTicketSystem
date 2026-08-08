@@ -1,0 +1,58 @@
+{
+  "expectedTotalChunks": null,
+  "files": [
+    {
+      "byteSize": 7310,
+      "expectedChunkCount": null,
+      "name": "ingest-real-8-001.txt",
+      "sha256": "629b9c2933bae825fbe45b23d9c8f5634f4d90e34110648bdb68ffe4db693731"
+    },
+    {
+      "byteSize": 7303,
+      "expectedChunkCount": null,
+      "name": "ingest-real-8-002.txt",
+      "sha256": "7b003da30505279bc0866e3cc9c767fdf23c2c00177b5e4a8070d0219299e849"
+    },
+    {
+      "byteSize": 7279,
+      "expectedChunkCount": null,
+      "name": "ingest-real-8-003.txt",
+      "sha256": "d13564dfb5db4c8d96d439e7b0c978a3cce1ea0b36992c1359afde85fc32a277"
+    },
+    {
+      "byteSize": 7327,
+      "expectedChunkCount": null,
+      "name": "ingest-real-8-004.txt",
+      "sha256": "dbf6e8adeed105d29774c2ec730a70ea17a3648bad5784cbad80a9a7260d8131"
+    },
+    {
+      "byteSize": 7277,
+      "expectedChunkCount": null,
+      "name": "ingest-real-8-005.txt",
+      "sha256": "e4feb4b5ecfc56345e8f17d9bd7158ac514c61469eddc140e70d1b5b467cd44b"
+    },
+    {
+      "byteSize": 7295,
+      "expectedChunkCount": null,
+      "name": "ingest-real-8-006.txt",
+      "sha256": "1f1af147b5b5c0e7a0e8a76d38164ce28d374ad53a0a125ea64ecd9b0ad56177"
+    },
+    {
+      "byteSize": 7282,
+      "expectedChunkCount": null,
+      "name": "ingest-real-8-007.txt",
+      "sha256": "3d1aaf6279ffb78e76e02f089cb3c9f9af955a5398374c4bcd02fec258cfc30f"
+    },
+    {
+      "byteSize": 7213,
+      "expectedChunkCount": null,
+      "name": "ingest-real-8-008.txt",
+      "sha256": "994a7eaf17e670a29a52dc1c73c7339b01f30d099e4ee58b643aa8d9f9384147"
+    }
+  ],
+  "generatorVersion": "1.0.1",
+  "name": "ingest-real-8",
+  "purpose": "real-provider confirmation",
+  "schemaVersion": "1.0",
+  "seed": 20260728
+}

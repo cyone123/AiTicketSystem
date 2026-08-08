@@ -1,0 +1,154 @@
+{
+  "expectedTotalChunks": null,
+  "files": [
+    {
+      "byteSize": 16080,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-001.txt",
+      "sha256": "d0fd2ed22be57c61d5cda3b949a92ab25c038da472039ae9eda232838059652e"
+    },
+    {
+      "byteSize": 16147,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-002.txt",
+      "sha256": "8a608f1db80d6f6010c045e2e428c9db3f29fa04643492b97ed0c9456a1a742d"
+    },
+    {
+      "byteSize": 16009,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-003.txt",
+      "sha256": "ca1d9409237e937f5c9d7b318c48510fc7ccecc917dfe190cd7303b23d394766"
+    },
+    {
+      "byteSize": 16111,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-004.txt",
+      "sha256": "587f4c9375f25ffee7f114787d6c9c42f3573ac56340a5283f73ba0d738247ba"
+    },
+    {
+      "byteSize": 16071,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-005.txt",
+      "sha256": "96dd412fd833e487f40082dab829de65c3b4758e1ec617578dc6bba8779cca8e"
+    },
+    {
+      "byteSize": 16064,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-006.txt",
+      "sha256": "2456dfd5e6c9b7d2a8a00df486b72936e5a859a26d6ad76ba4c601fec33a443b"
+    },
+    {
+      "byteSize": 16077,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-007.txt",
+      "sha256": "6a6f325f594a682e1e28688c010edcfc312b6dc34ccdd6a598a5745aeacad336"
+    },
+    {
+      "byteSize": 16047,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-008.txt",
+      "sha256": "50b58649a8eacab885be3555c5aa88af3f74097f75e719fa62f2ca7ffe4a4744"
+    },
+    {
+      "byteSize": 16083,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-009.txt",
+      "sha256": "35bd2275bd2e4052d16d18426dbbca541c9e953522ea90b989401ed5e8b3ff5d"
+    },
+    {
+      "byteSize": 16052,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-010.txt",
+      "sha256": "56f137db0d42f17ba3080eb3794d238c695f3e33407f23b6252b40d1d928c097"
+    },
+    {
+      "byteSize": 16082,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-011.txt",
+      "sha256": "7e0c6dcda5f395311c55ea3664ce51c411a233a2cd29c2cf144d7aa0fdfb5fb8"
+    },
+    {
+      "byteSize": 15962,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-012.txt",
+      "sha256": "bba9539fc242589e461b7cc613103c4aa74e7fc3341f92ba7f9fffbc3c8f7cd2"
+    },
+    {
+      "byteSize": 16041,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-013.txt",
+      "sha256": "9469b5acf51836105c91a2dfff2f882b689db9badbf789c45e67f65a8031a017"
+    },
+    {
+      "byteSize": 16116,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-014.txt",
+      "sha256": "e751ae8528090c418b055ba00430e9f83e5252ce9ed4a18cbaf2b15be4c4f2f4"
+    },
+    {
+      "byteSize": 16015,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-015.txt",
+      "sha256": "808a95b903d74193954ddc939737b131bac6caee9873933e7fb5694a5943842c"
+    },
+    {
+      "byteSize": 16130,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-016.txt",
+      "sha256": "74c4777a2361bffb02d503dc29c5db4fd6aa7a75cf766e0e1ba7d5ad80657fec"
+    },
+    {
+      "byteSize": 16001,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-017.txt",
+      "sha256": "9ec69b2e777c0c8406e9f5bdbbeb08f3dfde19cfa45bd075e157b15093aaa6d7"
+    },
+    {
+      "byteSize": 16082,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-018.txt",
+      "sha256": "2d1893339357ab476b0fecf1447690ea9ab96aa69fd5ab8315bb5b3dcf49cae8"
+    },
+    {
+      "byteSize": 16131,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-019.txt",
+      "sha256": "268cf133c12914d3e9e69f9d24d667cbf89b1bcd423791fa00ace4810af6ab92"
+    },
+    {
+      "byteSize": 16056,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-020.txt",
+      "sha256": "fb15ee7a30e94ef8eed4623a63ce80d026ac8207857c119393c36075c88457d0"
+    },
+    {
+      "byteSize": 16019,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-021.txt",
+      "sha256": "3be38a2406a65965a5fac5586ef36f98b424aeeb847b908bcc6dcc641200adac"
+    },
+    {
+      "byteSize": 15933,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-022.txt",
+      "sha256": "ceda8ef7fb252ca9ac0969427ca836df4b8f172fe9b317003a00dfb722598310"
+    },
+    {
+      "byteSize": 16047,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-023.txt",
+      "sha256": "25c77ce5af57dc33b59781ee2f96d98c3c292faa800ee0652469aaab281f45f1"
+    },
+    {
+      "byteSize": 16128,
+      "expectedChunkCount": null,
+      "name": "ingest-medium-24-024.txt",
+      "sha256": "795f9d87d8a6531b0ddf46d92868c3dd7550d4fdddaf81240b5f062088a837ce"
+    }
+  ],
+  "generatorVersion": "1.0.1",
+  "name": "ingest-medium-24",
+  "purpose": "multi-document throughput and concurrency",
+  "schemaVersion": "1.0",
+  "seed": 20260728
+}

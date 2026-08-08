@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping, Protocol
+from pathlib import Path
+from typing import Any, Protocol
 
 from .config import AuthConfig
 
@@ -115,3 +117,31 @@ class ControlPlane:
 
     def get_resilience(self, model_id: str) -> Mapping[str, Any]:
         return self._result("GET", f"/benchmark/resilience/models/{model_id}")
+
+    def upload_document(self, knowledge_base_id: int, path: Path) -> Mapping[str, Any]:
+        """Upload one fresh source document through the production admin contract."""
+
+        with path.open("rb") as stream:
+            data = self._result(
+                "POST",
+                "/document/upload",
+                params={"knowledgeBaseId": knowledge_base_id},
+                files={"file": (path.name, stream, "application/octet-stream")},
+            )
+        if not isinstance(data, Mapping) or data.get("id") is None:
+            raise ApiContractError("document upload data must contain id")
+        return data
+
+    def batch_ingest(self, document_ids: list[int | str]) -> Mapping[str, Any]:
+        data = self._result(
+            "POST", "/document/ingest/batch", json={"documentIds": document_ids}
+        )
+        if not isinstance(data, Mapping) or not data.get("batchId"):
+            raise ApiContractError("batch-ingest data must contain batchId")
+        return data
+
+    def get_ingest_job(self, job_id: int | str) -> Mapping[str, Any]:
+        data = self._result("GET", "/document/ingest/job", params={"jobId": job_id})
+        if not isinstance(data, Mapping) or data.get("id") is None:
+            raise ApiContractError("ingestion-job data must contain id")
+        return data

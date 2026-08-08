@@ -225,3 +225,143 @@ python -m benchmark.tools.render_report --manifest "$out/manifest.json" `
 多轮并发档可重复传 `--locust-stats`、`--resources` 和 `--resilience`。报告模板位于
 [report-template.md](./report-template.md)；只有在 manifest 中显式登记、且来源与实验条件可追溯的结论和
 “简历候选数字”才会进入最终章节。
+
+## 9. 文档索引管线实验
+
+索引实验工具位于 `benchmark/ingestion/`，实现
+`docs/ingestion-benchmark-plan.md` 和 OpenSpec change
+`add-ingestion-benchmark-suite` 的工件契约。安装仅供 benchmark 使用的依赖：
+
+```powershell
+python -m pip install -r benchmark/ingestion/requirements.txt
+```
+
+### 9.1 生成与冻结语料
+
+生成器只写确定性的合成内容；同一 generator version、seed 和参数会得到相同文件及 SHA-256。
+每个结构段都有文档内唯一编号，避免预处理去重改变负载。
+
+```powershell
+python -m benchmark.ingestion corpus generate ingest-medium-24
+python -m benchmark.ingestion corpus generate ingest-large-1
+python -m benchmark.ingestion corpus generate ingest-real-8
+python -m benchmark.ingestion corpus generate ingest-format-smoke
+python -m benchmark.ingestion corpus verify benchmark/ingestion/corpus/ingest-medium-24/manifest.json
+```
+
+生成器不从字符数猜测 chunk 数。首次隔离 warm-up 使用生命周期脚本的
+`-CalibrateOnWarmup`，从后端 `文档入库指标` 获取预处理后的真实 chunk 数，并原子写回 manifest。
+后续 measured rounds 必须使用已冻结 manifest，否则 runner 拒绝执行。
+
+### 9.2 校验实验矩阵
+
+版本化矩阵包含 P0 的 A0–A4、P1 的 W/C/F 与 EB/VB，以及 P2 的 Elasticsearch、Q/P 和
+R0/R1/R2。以下命令在启动后端或写数据前完成默认值解析、未知字段、重复 ID、正整数范围、
+Mock/真实模式与废弃 `document-concurrency` 校验：
+
+```powershell
+python -m benchmark.ingestion matrix --group A4
+python -m benchmark.ingestion matrix --group A4 --environment
+```
+
+Executor、连接池和模型模式均为启动期配置，每个组都必须由生命周期脚本启动新的后端实例。
+禁止在一个已启动实例上假设 W/C/Q/P 已热更新。
+
+### 9.3 运行一个组
+
+先准备隔离 MySQL、Redis DB、PgVector 表和可选 ES 索引，应用项目 SQL，并设置 benchmark-only
+凭据。生命周期脚本校验矩阵、启动隐藏的 Maven/Java 进程、验证监听进程确实是本次 launcher 的
+后代、等待就绪、运行 warm-up/measured rounds，最后只终止本次记录的 PID：
+
+```powershell
+./benchmark/ingestion/run-ingestion-group.ps1 `
+  -Group A0 `
+  -CorpusManifest benchmark/ingestion/corpus/ingest-medium-24/manifest.json `
+  -KnowledgeBaseId 1 `
+  -CalibrateOnWarmup
+```
+
+正常重入会跳过已有且正确性通过的轮次；中断后若 `batch-result.json` 已落盘，则按持久化 job ID
+继续轮询。只有显式传 `-Rerun` 才创建 `-rerun-N` 目录，旧证据不会被覆盖或静默合并。
+
+R0/R1/R2 还要求显式设置真实 provider/model/API key/base URL、关闭 `BENCHMARK_MOCK_ENABLED`，并用单独矩阵副本把
+R2 的 W/C/F/EB/VB 更新为 Mock 实验选出的 tuned 值。没有明确配额与模型元数据时 runner 会拒绝
+真实供应商实验。
+
+### 9.4 每轮工件
+
+每轮目录固定包含：
+
+```text
+manifest.json
+batch-result.json
+jobs.json
+jobs.csv
+ingestion-log-summary.json
+expected-chunks.json
+resources.csv
+correctness.json
+calibration.json       # 仅校准轮
+interruption.json      # 仅中断/错误时
+```
+
+`manifest.json` 记录 Git commit/dirty 状态、JDK/主机资源、语料 checksum、完整有效参数和
+Mock/真实模式；`batch-result.json` 在提交成功后立即原子落盘。日志聚合仅接受持久化 batch/job
+映射内的记录，并交叉核对 runner、durable job 与后端批次摘要。吞吐分母永远是提交到最后终态的
+墙钟时间；累计 `embeddingDurationMs` 只作辅助工作量指标。
+
+`correctness.json` 是性能纳入门禁：任务数、终态、attempt、ready version、PgVector 行数/版本/
+chunk identity，以及 ES 开启时的向量/ES 对等性必须全部通过。失败轮保留所有原始工件，但不会进入
+统计。
+
+### 9.5 安全清理
+
+清理命令默认只显示 dry-run 计划。它要求 profile 精确为 `benchmark`、确认串、资源名含
+`benchmark` marker、本地 endpoint，以及目标路径严格位于 `benchmark/results` 的子目录。
+`handbook`、`smartticket-rag-chunks`、`ai_project`、未解析变量、仓库根和 results 根都会失败关闭。
+
+```powershell
+python -m benchmark.ingestion cleanup `
+  --result-path benchmark/results/ingestion-YYYYMMDD/A0/A0-r1 `
+  --acknowledgment DELETE_BENCHMARK_RUN
+
+# 确认 dry-run 的精确 ID 后才可增加 --execute；删除结果目录还需 --delete-results。
+```
+
+删除整个专用 PgVector 表/ES 索引还必须同时提供
+`--drop-dedicated --drop-acknowledgment DROP_DEDICATED_BENCHMARK_RESOURCES`。报告命令从不隐式调用清理。
+
+### 9.6 统计与报告
+
+```powershell
+python -m benchmark.ingestion report `
+  --results-root benchmark/results/ingestion-YYYYMMDD `
+  --summary-output benchmark/results/ingestion-YYYYMMDD/summary.json `
+  --output docs/ingestion-benchmark-report.md
+```
+
+批次层以五轮中位数、范围和 CV 为主，五个样本不报告 batch P95；文档 P50/P95 使用组内全部文档样本。
+吞吐 CV 超过 5% 时组被标记为不稳定并建议扩到十轮。A0–A4 相邻差值只标为“顺序边际贡献”，
+A0→A4 标为“组合改进”。Mock 报告始终显示“可控 Mock Embedding 基准”，不得把绝对 chunks/s
+描述为第三方模型容量；真实 API 至少三轮且 provider/model 明确才具备候选资格。
+
+### 9.7 自动验证与非正式 smoke
+
+纯 Python 测试不连接数据库或模型 API：
+
+```powershell
+python -m unittest discover -s benchmark/tests -p "test_ingestion*.py" -v
+```
+
+隔离服务就绪后，使用仓库内 `smoke-matrix.yaml`（TXT/MD/PDF/DOCX 各一份、一个 warm-up、一个
+measured round）分别执行 A0/A4：
+
+```powershell
+./benchmark/ingestion/run-ingestion-group.ps1 `
+  -Matrix benchmark/ingestion/smoke-matrix.yaml -Group A0 `
+  -CorpusManifest benchmark/ingestion/corpus/ingest-format-smoke/manifest.json `
+  -KnowledgeBaseId 1 -CalibrateOnWarmup
+```
+
+矩阵的 `non-formal-smoke` 标签会让 manifest 保持 `formalEligible=false`。该流程只验证完整工件、
+cleanup 拒绝门禁、correctness 和 report rendering，不进入正式数字。

@@ -1,0 +1,402 @@
+Synthetic ingestion benchmark document 002
+generator=1.0.1; seed=20260728; corpus=ingest-medium-24
+
+[DOC-002-SEC-00001-SEED-20260728-cb4cd95e] service request device change.
+
+[DOC-002-SEC-00002-SEED-20260728-6aaa9b91] access escalation security device.
+
+[DOC-002-SEC-00003-SEED-20260728-27f101a9] policy access escalation network.
+
+[DOC-002-SEC-00004-SEED-20260728-e68c055c] verification policy capacity device.
+
+[DOC-002-SEC-00005-SEED-20260728-48a2f460] change owner escalation retention.
+
+[DOC-002-SEC-00006-SEED-20260728-b6de76ae] availability compliance availability incident.
+
+[DOC-002-SEC-00007-SEED-20260728-56283990] compliance access security recovery.
+
+[DOC-002-SEC-00008-SEED-20260728-8c2a0e24] incident document escalation workflow.
+
+[DOC-002-SEC-00009-SEED-20260728-7b859b8f] network document capacity account.
+
+[DOC-002-SEC-00010-SEED-20260728-dc05a526] network availability request device.
+
+[DOC-002-SEC-00011-SEED-20260728-a795c51e] owner retention approval device.
+
+[DOC-002-SEC-00012-SEED-20260728-897ba78c] audit endpoint recovery employee.
+
+[DOC-002-SEC-00013-SEED-20260728-4bf91221] ticket device account account.
+
+[DOC-002-SEC-00014-SEED-20260728-e78722cf] device compliance verification capacity.
+
+[DOC-002-SEC-00015-SEED-20260728-27d4227d] device verification escalation employee.
+
+[DOC-002-SEC-00016-SEED-20260728-d4868445] compliance approval incident approval.
+
+[DOC-002-SEC-00017-SEED-20260728-a4a4d255] policy ticket employee account.
+
+[DOC-002-SEC-00018-SEED-20260728-1223e20c] backup document account verification.
+
+[DOC-002-SEC-00019-SEED-20260728-10620ec8] availability account device network.
+
+[DOC-002-SEC-00020-SEED-20260728-e150e4ae] incident capacity employee access.
+
+[DOC-002-SEC-00021-SEED-20260728-c14c4d19] network policy network workflow.
+
+[DOC-002-SEC-00022-SEED-20260728-f1d94eba] escalation verification approval workflow.
+
+[DOC-002-SEC-00023-SEED-20260728-3962dec6] employee knowledge endpoint device.
+
+[DOC-002-SEC-00024-SEED-20260728-9e439e21] verification security approval capacity.
+
+[DOC-002-SEC-00025-SEED-20260728-a1510aa3] policy owner verification request.
+
+[DOC-002-SEC-00026-SEED-20260728-b75fbc43] network knowledge ticket account.
+
+[DOC-002-SEC-00027-SEED-20260728-4daca164] knowledge network backup service.
+
+[DOC-002-SEC-00028-SEED-20260728-66079760] escalation ticket change owner.
+
+[DOC-002-SEC-00029-SEED-20260728-7097e6db] policy policy employee document.
+
+[DOC-002-SEC-00030-SEED-20260728-c47544cb] retention approval endpoint workflow.
+
+[DOC-002-SEC-00031-SEED-20260728-7b260b67] audit workflow service access.
+
+[DOC-002-SEC-00032-SEED-20260728-6fd7bf0e] backup knowledge approval owner.
+
+[DOC-002-SEC-00033-SEED-20260728-a06ad58c] endpoint endpoint retention account.
+
+[DOC-002-SEC-00034-SEED-20260728-b8119920] capacity audit request approval.
+
+[DOC-002-SEC-00035-SEED-20260728-9366c29c] incident service backup service.
+
+[DOC-002-SEC-00036-SEED-20260728-42e0b88c] document change availability policy.
+
+[DOC-002-SEC-00037-SEED-20260728-e13668a4] compliance request access request.
+
+[DOC-002-SEC-00038-SEED-20260728-aa3c6078] employee knowledge workflow knowledge.
+
+[DOC-002-SEC-00039-SEED-20260728-24dca2da] backup owner access audit.
+
+[DOC-002-SEC-00040-SEED-20260728-42e64857] network employee backup compliance.
+
+[DOC-002-SEC-00041-SEED-20260728-a42aee06] device request document compliance.
+
+[DOC-002-SEC-00042-SEED-20260728-268867f3] device availability service workflow.
+
+[DOC-002-SEC-00043-SEED-20260728-29cfd250] compliance access network account.
+
+[DOC-002-SEC-00044-SEED-20260728-2a47bb9e] workflow approval ticket ticket.
+
+[DOC-002-SEC-00045-SEED-20260728-594fedfe] account retention policy retention.
+
+[DOC-002-SEC-00046-SEED-20260728-1d8a4638] document availability access capacity.
+
+[DOC-002-SEC-00047-SEED-20260728-1e59c007] document approval service device.
+
+[DOC-002-SEC-00048-SEED-20260728-83edd5a6] recovery endpoint owner capacity.
+
+[DOC-002-SEC-00049-SEED-20260728-f68d92fa] escalation incident audit retention.
+
+[DOC-002-SEC-00050-SEED-20260728-3cdf679f] retention escalation owner availability.
+
+[DOC-002-SEC-00051-SEED-20260728-c5f76719] change audit escalation policy.
+
+[DOC-002-SEC-00052-SEED-20260728-75efb995] account capacity backup incident.
+
+[DOC-002-SEC-00053-SEED-20260728-6ab77929] employee policy capacity employee.
+
+[DOC-002-SEC-00054-SEED-20260728-43d3c54e] employee account document knowledge.
+
+[DOC-002-SEC-00055-SEED-20260728-6f535c5a] access knowledge network request.
+
+[DOC-002-SEC-00056-SEED-20260728-97db1b7a] recovery employee verification employee.
+
+[DOC-002-SEC-00057-SEED-20260728-feab974b] endpoint platform platform retention.
+
+[DOC-002-SEC-00058-SEED-20260728-d3e30525] ticket recovery change access.
+
+[DOC-002-SEC-00059-SEED-20260728-995009ad] compliance owner ticket backup.
+
+[DOC-002-SEC-00060-SEED-20260728-13b41f51] audit ticket network incident.
+
+[DOC-002-SEC-00061-SEED-20260728-cf08bfd2] request verification recovery policy.
+
+[DOC-002-SEC-00062-SEED-20260728-15167817] network endpoint knowledge endpoint.
+
+[DOC-002-SEC-00063-SEED-20260728-d2dfac83] endpoint availability access verification.
+
+[DOC-002-SEC-00064-SEED-20260728-4fd2363a] platform account endpoint capacity.
+
+[DOC-002-SEC-00065-SEED-20260728-f1304b75] policy security endpoint network.
+
+[DOC-002-SEC-00066-SEED-20260728-7a6c1876] compliance request ticket incident.
+
+[DOC-002-SEC-00067-SEED-20260728-3c0ec867] security security request service.
+
+[DOC-002-SEC-00068-SEED-20260728-8955546d] endpoint access device escalation.
+
+[DOC-002-SEC-00069-SEED-20260728-bbd94dc0] employee recovery account account.
+
+[DOC-002-SEC-00070-SEED-20260728-70fb9b7c] endpoint retention capacity owner.
+
+[DOC-002-SEC-00071-SEED-20260728-5b379f74] compliance retention account approval.
+
+[DOC-002-SEC-00072-SEED-20260728-eeeb8225] ticket document employee policy.
+
+[DOC-002-SEC-00073-SEED-20260728-ad66e379] network verification security approval.
+
+[DOC-002-SEC-00074-SEED-20260728-b3d31aee] request availability capacity endpoint.
+
+[DOC-002-SEC-00075-SEED-20260728-ea465daf] workflow retention owner employee.
+
+[DOC-002-SEC-00076-SEED-20260728-15ba767f] policy incident knowledge retention.
+
+[DOC-002-SEC-00077-SEED-20260728-31b241a6] owner workflow compliance platform.
+
+[DOC-002-SEC-00078-SEED-20260728-284c5de0] recovery verification employee escalation.
+
+[DOC-002-SEC-00079-SEED-20260728-6367e36e] availability endpoint account policy.
+
+[DOC-002-SEC-00080-SEED-20260728-271e0851] platform document workflow backup.
+
+[DOC-002-SEC-00081-SEED-20260728-7b6c89a1] access change capacity request.
+
+[DOC-002-SEC-00082-SEED-20260728-fcd9076c] compliance escalation service verification.
+
+[DOC-002-SEC-00083-SEED-20260728-dabcc3c1] compliance security verification workflow.
+
+[DOC-002-SEC-00084-SEED-20260728-b3c08dfb] service owner retention device.
+
+[DOC-002-SEC-00085-SEED-20260728-887b8bcf] capacity platform escalation knowledge.
+
+[DOC-002-SEC-00086-SEED-20260728-91e0e811] account ticket platform employee.
+
+[DOC-002-SEC-00087-SEED-20260728-77369604] employee verification recovery policy.
+
+[DOC-002-SEC-00088-SEED-20260728-600e7485] knowledge backup request service.
+
+[DOC-002-SEC-00089-SEED-20260728-d9d24385] capacity device retention backup.
+
+[DOC-002-SEC-00090-SEED-20260728-5bb7d248] availability platform ticket workflow.
+
+[DOC-002-SEC-00091-SEED-20260728-7889609e] security platform account compliance.
+
+[DOC-002-SEC-00092-SEED-20260728-cc63e470] employee change availability backup.
+
+[DOC-002-SEC-00093-SEED-20260728-78fc5592] recovery recovery compliance recovery.
+
+[DOC-002-SEC-00094-SEED-20260728-ea0b9750] platform security workflow service.
+
+[DOC-002-SEC-00095-SEED-20260728-5fed2552] verification capacity verification verification.
+
+[DOC-002-SEC-00096-SEED-20260728-b00eaeda] request access incident capacity.
+
+[DOC-002-SEC-00097-SEED-20260728-3f0e00d1] service capacity escalation account.
+
+[DOC-002-SEC-00098-SEED-20260728-183c7878] verification security escalation service.
+
+[DOC-002-SEC-00099-SEED-20260728-8446ae70] availability incident access workflow.
+
+[DOC-002-SEC-00100-SEED-20260728-a619119e] verification escalation network service.
+
+[DOC-002-SEC-00101-SEED-20260728-b826d4f0] employee device compliance policy.
+
+[DOC-002-SEC-00102-SEED-20260728-78363c9b] escalation escalation access policy.
+
+[DOC-002-SEC-00103-SEED-20260728-43665a10] ticket recovery owner access.
+
+[DOC-002-SEC-00104-SEED-20260728-8b3e4874] endpoint escalation change compliance.
+
+[DOC-002-SEC-00105-SEED-20260728-12568887] backup service endpoint network.
+
+[DOC-002-SEC-00106-SEED-20260728-85b8cf68] policy audit verification policy.
+
+[DOC-002-SEC-00107-SEED-20260728-1b9ec91a] verification owner change ticket.
+
+[DOC-002-SEC-00108-SEED-20260728-053cf9dd] request document network policy.
+
+[DOC-002-SEC-00109-SEED-20260728-76465189] workflow capacity knowledge audit.
+
+[DOC-002-SEC-00110-SEED-20260728-5f1c8a3a] workflow access network employee.
+
+[DOC-002-SEC-00111-SEED-20260728-e810ead8] knowledge knowledge service network.
+
+[DOC-002-SEC-00112-SEED-20260728-e14c27c2] retention endpoint ticket compliance.
+
+[DOC-002-SEC-00113-SEED-20260728-a7eaccd1] capacity retention backup incident.
+
+[DOC-002-SEC-00114-SEED-20260728-9e5da92b] owner service policy retention.
+
+[DOC-002-SEC-00115-SEED-20260728-395555b6] recovery policy capacity availability.
+
+[DOC-002-SEC-00116-SEED-20260728-662af0e2] endpoint policy verification recovery.
+
+[DOC-002-SEC-00117-SEED-20260728-df282d2a] recovery device service employee.
+
+[DOC-002-SEC-00118-SEED-20260728-4d0a6398] document backup retention availability.
+
+[DOC-002-SEC-00119-SEED-20260728-fb574a0d] device capacity endpoint device.
+
+[DOC-002-SEC-00120-SEED-20260728-a0bf3548] capacity document network audit.
+
+[DOC-002-SEC-00121-SEED-20260728-62f137e1] retention audit capacity account.
+
+[DOC-002-SEC-00122-SEED-20260728-505a2600] security compliance document verification.
+
+[DOC-002-SEC-00123-SEED-20260728-dcaa9e77] incident approval owner request.
+
+[DOC-002-SEC-00124-SEED-20260728-cb114d10] escalation incident retention platform.
+
+[DOC-002-SEC-00125-SEED-20260728-640e2068] endpoint platform platform employee.
+
+[DOC-002-SEC-00126-SEED-20260728-6e922578] compliance platform escalation knowledge.
+
+[DOC-002-SEC-00127-SEED-20260728-25194cbf] compliance policy change endpoint.
+
+[DOC-002-SEC-00128-SEED-20260728-f8a9c417] verification service access network.
+
+[DOC-002-SEC-00129-SEED-20260728-7bba5d37] audit audit request escalation.
+
+[DOC-002-SEC-00130-SEED-20260728-dfe2043d] backup approval audit availability.
+
+[DOC-002-SEC-00131-SEED-20260728-d68bd248] change retention knowledge owner.
+
+[DOC-002-SEC-00132-SEED-20260728-57080416] approval audit knowledge verification.
+
+[DOC-002-SEC-00133-SEED-20260728-7e259ffe] escalation audit change knowledge.
+
+[DOC-002-SEC-00134-SEED-20260728-1161cfb8] document capacity retention request.
+
+[DOC-002-SEC-00135-SEED-20260728-03229c1f] employee capacity access retention.
+
+[DOC-002-SEC-00136-SEED-20260728-44550231] policy request owner employee.
+
+[DOC-002-SEC-00137-SEED-20260728-8b8c5ef1] ticket retention security document.
+
+[DOC-002-SEC-00138-SEED-20260728-9995bd65] access device network availability.
+
+[DOC-002-SEC-00139-SEED-20260728-abdea904] ticket capacity workflow availability.
+
+[DOC-002-SEC-00140-SEED-20260728-6217a7b9] approval account workflow device.
+
+[DOC-002-SEC-00141-SEED-20260728-cb3fe674] incident owner owner owner.
+
+[DOC-002-SEC-00142-SEED-20260728-84ec3d83] incident access change network.
+
+[DOC-002-SEC-00143-SEED-20260728-d2d02e3a] availability availability ticket request.
+
+[DOC-002-SEC-00144-SEED-20260728-e7c36b56] policy platform service compliance.
+
+[DOC-002-SEC-00145-SEED-20260728-a9db7265] backup audit network endpoint.
+
+[DOC-002-SEC-00146-SEED-20260728-e8cdd760] audit recovery access availability.
+
+[DOC-002-SEC-00147-SEED-20260728-ea86399a] change security recovery verification.
+
+[DOC-002-SEC-00148-SEED-20260728-6cb47897] account change request capacity.
+
+[DOC-002-SEC-00149-SEED-20260728-07c6df9e] verification change recovery endpoint.
+
+[DOC-002-SEC-00150-SEED-20260728-19402c90] document network platform incident.
+
+[DOC-002-SEC-00151-SEED-20260728-07ffedc5] availability employee service approval.
+
+[DOC-002-SEC-00152-SEED-20260728-0734fef2] escalation request document retention.
+
+[DOC-002-SEC-00153-SEED-20260728-da35612b] escalation owner workflow compliance.
+
+[DOC-002-SEC-00154-SEED-20260728-cd8a9195] audit network capacity change.
+
+[DOC-002-SEC-00155-SEED-20260728-ae2079ff] network recovery owner request.
+
+[DOC-002-SEC-00156-SEED-20260728-8cacc077] workflow backup compliance endpoint.
+
+[DOC-002-SEC-00157-SEED-20260728-f72372ae] change network endpoint verification.
+
+[DOC-002-SEC-00158-SEED-20260728-9aa704e5] ticket ticket policy verification.
+
+[DOC-002-SEC-00159-SEED-20260728-a79499a3] incident service retention verification.
+
+[DOC-002-SEC-00160-SEED-20260728-30fcbfc4] endpoint device retention access.
+
+[DOC-002-SEC-00161-SEED-20260728-b634f380] employee audit approval availability.
+
+[DOC-002-SEC-00162-SEED-20260728-db0f0458] policy platform workflow security.
+
+[DOC-002-SEC-00163-SEED-20260728-8f6617be] escalation account employee device.
+
+[DOC-002-SEC-00164-SEED-20260728-e2a33291] retention security recovery change.
+
+[DOC-002-SEC-00165-SEED-20260728-992a9d9c] policy capacity availability endpoint.
+
+[DOC-002-SEC-00166-SEED-20260728-9e5b3358] escalation security request workflow.
+
+[DOC-002-SEC-00167-SEED-20260728-03ba99c3] ticket audit incident compliance.
+
+[DOC-002-SEC-00168-SEED-20260728-48a1784b] service verification ticket availability.
+
+[DOC-002-SEC-00169-SEED-20260728-ccc1620f] device escalation recovery escalation.
+
+[DOC-002-SEC-00170-SEED-20260728-8401fc06] account retention incident employee.
+
+[DOC-002-SEC-00171-SEED-20260728-39343dac] service platform recovery backup.
+
+[DOC-002-SEC-00172-SEED-20260728-d4207be1] access approval network capacity.
+
+[DOC-002-SEC-00173-SEED-20260728-e215e86d] compliance ticket security request.
+
+[DOC-002-SEC-00174-SEED-20260728-b30d3deb] incident availability knowledge audit.
+
+[DOC-002-SEC-00175-SEED-20260728-f9ce925d] endpoint account backup request.
+
+[DOC-002-SEC-00176-SEED-20260728-12938a09] capacity endpoint verification capacity.
+
+[DOC-002-SEC-00177-SEED-20260728-8d9ed9b5] escalation platform escalation access.
+
+[DOC-002-SEC-00178-SEED-20260728-b57d1bf1] endpoint availability policy compliance.
+
+[DOC-002-SEC-00179-SEED-20260728-9b73981b] endpoint escalation employee employee.
+
+[DOC-002-SEC-00180-SEED-20260728-2abb7ebe] knowledge knowledge availability availability.
+
+[DOC-002-SEC-00181-SEED-20260728-96be377e] ticket retention endpoint escalation.
+
+[DOC-002-SEC-00182-SEED-20260728-c2563179] document backup ticket recovery.
+
+[DOC-002-SEC-00183-SEED-20260728-39cc5e46] service audit security device.
+
+[DOC-002-SEC-00184-SEED-20260728-2a7b1427] request ticket device audit.
+
+[DOC-002-SEC-00185-SEED-20260728-06d48772] backup workflow knowledge ticket.
+
+[DOC-002-SEC-00186-SEED-20260728-32cc9686] policy workflow request device.
+
+[DOC-002-SEC-00187-SEED-20260728-71b53a69] platform change request audit.
+
+[DOC-002-SEC-00188-SEED-20260728-6fa0743e] audit retention approval escalation.
+
+[DOC-002-SEC-00189-SEED-20260728-ff8fd226] request document capacity account.
+
+[DOC-002-SEC-00190-SEED-20260728-1999bf6d] network approval security endpoint.
+
+[DOC-002-SEC-00191-SEED-20260728-67de34c3] employee approval availability availability.
+
+[DOC-002-SEC-00192-SEED-20260728-8277e076] backup capacity access escalation.
+
+[DOC-002-SEC-00193-SEED-20260728-ba7c19d7] document backup recovery verification.
+
+[DOC-002-SEC-00194-SEED-20260728-8c982777] knowledge backup change verification.
+
+[DOC-002-SEC-00195-SEED-20260728-b77631e4] workflow request access service.
+
+[DOC-002-SEC-00196-SEED-20260728-90d4ecee] platform capacity endpoint security.
+
+[DOC-002-SEC-00197-SEED-20260728-bd24c2ad] audit access service compliance.
+
+[DOC-002-SEC-00198-SEED-20260728-fb74fd46] owner recovery availability workflow.
+
+[DOC-002-SEC-00199-SEED-20260728-3dd832af] account policy availability capacity.
+
+[DOC-002-SEC-00200-SEED-20260728-1c5591cb] owner employee device endpoint.

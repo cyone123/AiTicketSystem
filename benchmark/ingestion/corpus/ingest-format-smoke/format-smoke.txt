@@ -1,0 +1,1 @@
+FORMAT-SMOKE-SEED-20260728-TXT deterministic parser fixture.
