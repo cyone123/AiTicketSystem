@@ -32,6 +32,11 @@ public class DocumentIngestJob implements Serializable {
     private String leaseOwner;
     private String leaseToken;
     private LocalDateTime leaseUntil;
+    private String parseFingerprint;
+    private String parseTaskId;
+    private String parseFileId;
+    private LocalDateTime parseStartedAt;
+    private String parseArtifactPath;
     private String errorMessage;
     private Integer activeFlag;
     private LocalDateTime createTime;

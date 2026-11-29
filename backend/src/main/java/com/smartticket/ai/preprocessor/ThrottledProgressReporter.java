@@ -36,7 +36,13 @@ public class ThrottledProgressReporter implements IngestionProgressReporter {
     }
 
     @Override
+    public void assertOwned() {
+        delegate.assertOwned();
+    }
+
+    @Override
     public synchronized void report(String phase, int current, int total) {
+        assertOwned();
         long now = nanoTime.getAsLong();
         int percent = percentage(current, total);
         boolean phaseChanged = !Objects.equals(lastPhase, phase);

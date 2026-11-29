@@ -1,0 +1,39 @@
+{
+  "synthetic": true,
+  "cases": [
+    {
+      "file": "ordinary.pdf",
+      "question": "When must claims be submitted?",
+      "expected": "15 calendar days",
+      "page": 1,
+      "sha256": "41fa22f962c648eec45bf93e0245bf3a1729f5d47d6916c9967982ed7b810fe3"
+    },
+    {
+      "file": "scanned.pdf",
+      "question": "When does the temporary password expire?",
+      "expected": "30 minutes",
+      "page": 1,
+      "sha256": "6f2cff9027b7ded188200b25bcc83cf3fa07083c7277120240d7bf9dd72d5398"
+    },
+    {
+      "file": "multicolumn.pdf",
+      "question": "What is the escalation code?",
+      "expected": "ESCALATE-29",
+      "page": 1,
+      "reading_order": [
+        "DETECT-17",
+        "Finish detection",
+        "Escalate only",
+        "ESCALATE-29"
+      ],
+      "sha256": "af2fa89ee1ca5459b51e40958ccdb57122c3adae771b5bc7038ba457ba6d53c9"
+    },
+    {
+      "file": "tables.pdf",
+      "question": "What is the response time for P23?",
+      "expected": "240",
+      "page": 2,
+      "sha256": "1db6989d0ee701f5da4ad40b63461717c84d197b345f5ad1dac4d3271d025f4b"
+    }
+  ]
+}

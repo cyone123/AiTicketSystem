@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "heading_path": {
+      "type": "keyword",
+      "index": false
+    },
+    "page_start": {
+      "type": "keyword",
+      "index": false
+    },
+    "page_end": {
+      "type": "keyword",
+      "index": false
+    },
+    "source_block_ids": {
+      "type": "keyword",
+      "index": false
+    },
+    "content_type": {
+      "type": "keyword",
+      "index": false
+    },
+    "parser_version": {
+      "type": "keyword",
+      "index": false
+    },
+    "asset_refs": {
+      "type": "keyword",
+      "index": false
+    }
+  }
+}

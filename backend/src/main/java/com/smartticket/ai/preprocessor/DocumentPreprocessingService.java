@@ -1,6 +1,8 @@
 package com.smartticket.ai.preprocessor;
 
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
+import com.smartticket.ai.parsing.ParsedDocument;
+import com.smartticket.ai.parsing.StructuralDocumentChunker;
 import com.smartticket.constant.DocumentIngestJobPhase;
 import com.smartticket.entity.SourceDocument;
 import dev.langchain4j.data.document.Document;
@@ -71,6 +73,23 @@ public class DocumentPreprocessingService {
         safeContext.getMetrics().setChunkCount(qualitySegments.size());
         enforceMaxChunkCount(qualitySegments, safeContext);
         embedAndPersistBatches(sourceDocument, qualitySegments, safeContext);
+    }
+
+    public void ingestParsedDocument(ParsedDocument document, SourceDocument sourceDocument,
+                                     IngestionRunContext context) {
+        long started = System.nanoTime();
+        List<TextSegment> segments;
+        try {
+            context.reporter().assertOwned();
+            context.reporter().report(DocumentIngestJobPhase.PREPROCESSING, 0, 0);
+            segments = addMetadata(new StructuralDocumentChunker().split(document), sourceDocument, context);
+            enforceMaxChunkCount(segments, context);
+            context.getMetrics().setChunkCount(segments.size());
+        } finally {
+            context.getMetrics().recordPreprocessingDuration(System.nanoTime() - started);
+        }
+        context.reporter().assertOwned();
+        embedAndPersistBatches(sourceDocument, segments, context);
     }
 
     private void embedAndPersistBatches(SourceDocument sourceDocument,
@@ -173,6 +192,7 @@ public class DocumentPreprocessingService {
                                      ExecutorCompletionService<EmbeddingBatchResult> completionService,
                                      Set<Future<EmbeddingBatchResult>> active,
                                      IngestionRunContext context) {
+        context.reporter().assertOwned();
         int end = Math.min(start + embeddingBatchSize, segments.size());
         List<TextSegment> batch = List.copyOf(segments.subList(start, end));
         Future<EmbeddingBatchResult> future = completionService.submit(() -> embedBatch(batch, context));
@@ -199,6 +219,7 @@ public class DocumentPreprocessingService {
                                   IngestionRunContext context) {
         long startedAt = System.nanoTime();
         try {
+            context.reporter().assertOwned();
             embeddingStore.addAll(embeddings, segments);
         } finally {
             context.getMetrics().recordPgVectorWrite(System.nanoTime() - startedAt);

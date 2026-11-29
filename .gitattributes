@@ -1,0 +1,2 @@
+# Keep generated PDF fixtures byte-exact across Windows/Linux checkouts.
+benchmark/ingestion/corpus/mineru-pdf-acceptance/*.pdf binary

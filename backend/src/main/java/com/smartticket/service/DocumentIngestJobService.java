@@ -10,6 +10,7 @@ import com.smartticket.constant.SourceDocumentStatus;
 import com.smartticket.entity.DocumentIngestJob;
 import com.smartticket.entity.SourceDocument;
 import com.smartticket.exception.BusinessException;
+import com.smartticket.exception.IngestionLeaseLostException;
 import com.smartticket.mapper.DocumentIngestJobMapper;
 import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.DocumentIngestionProperties;
@@ -286,18 +287,26 @@ public class DocumentIngestJobService {
             return true;
         });
         if (!Boolean.TRUE.equals(persisted)) {
-            throw new LostLeaseException(job.getId());
+            throw new IngestionLeaseLostException(job.getId());
         }
     }
 
     private IngestionProgressReporter throttledReporter(DocumentIngestJob job, LeaseGuard leaseGuard) {
-        IngestionProgressReporter persistentReporter = (phase, current, total) -> {
-            leaseGuard.assertOwned();
-            try {
-                recordProgress(job, phase, current, total);
-            } catch (LostLeaseException e) {
-                leaseGuard.markLost();
-                throw e;
+        IngestionProgressReporter persistentReporter = new IngestionProgressReporter() {
+            @Override
+            public void assertOwned() {
+                leaseGuard.assertOwned();
+            }
+
+            @Override
+            public void report(String phase, int current, int total) {
+                assertOwned();
+                try {
+                    recordProgress(job, phase, current, total);
+                } catch (IngestionLeaseLostException e) {
+                    leaseGuard.markLost();
+                    throw e;
+                }
             }
         };
         return new ThrottledProgressReporter(
@@ -387,7 +396,7 @@ public class DocumentIngestJobService {
             return true;
         });
         if (!Boolean.TRUE.equals(published)) {
-            throw new LostLeaseException(job.getId());
+            throw new IngestionLeaseLostException(job.getId());
         }
     }
 
@@ -603,7 +612,7 @@ public class DocumentIngestJobService {
     private boolean causedByLostLease(Throwable throwable) {
         Throwable current = throwable;
         while (current != null) {
-            if (current instanceof LostLeaseException) {
+            if (current instanceof IngestionLeaseLostException) {
                 return true;
             }
             current = current.getCause();
@@ -652,7 +661,7 @@ public class DocumentIngestJobService {
 
         private void assertOwned() {
             if (isLost()) {
-                throw new LostLeaseException(jobId);
+                throw new IngestionLeaseLostException(jobId);
             }
         }
 
@@ -665,10 +674,4 @@ public class DocumentIngestJobService {
         }
     }
 
-    private static final class LostLeaseException extends RuntimeException {
-
-        private LostLeaseException(Long jobId) {
-            super("Document ingestion lease was lost for job " + jobId);
-        }
-    }
 }
