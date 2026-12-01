@@ -1,0 +1,24 @@
+# Optional profile: activate alongside your normal deployment profile.
+# SQL migration is required for the new backend even if this profile is not activated.
+rag:
+  parsing:
+    mineru:
+      enabled: ${MINERU_ENABLED:false}
+      provider: ${MINERU_PROVIDER:self-hosted}
+      base-url: ${MINERU_BASE_URL:}
+      api-key: ${MINERU_API_KEY:}
+      service-version: ${MINERU_SERVICE_VERSION:4.1}
+      tier: ${MINERU_TIER:standard}
+      ocr-mode: ${MINERU_OCR_MODE:auto}
+      page-range: ${MINERU_PAGE_RANGE:}
+      poll-interval-ms: ${MINERU_POLL_INTERVAL_MS:2000}
+      connect-timeout-ms: ${MINERU_CONNECT_TIMEOUT_MS:10000}
+      request-timeout-ms: ${MINERU_REQUEST_TIMEOUT_MS:120000}
+      wait-timeout-ms: ${MINERU_WAIT_TIMEOUT_MS:1800000}
+      artifact-root: ${MINERU_ARTIFACT_ROOT:}
+      official:
+        model-version: ${MINERU_OFFICIAL_MODEL_VERSION:vlm}
+        language: ${MINERU_OFFICIAL_LANGUAGE:ch}
+        ocr: ${MINERU_OFFICIAL_OCR:false}
+        enable-formula: ${MINERU_OFFICIAL_ENABLE_FORMULA:true}
+        enable-table: ${MINERU_OFFICIAL_ENABLE_TABLE:true}

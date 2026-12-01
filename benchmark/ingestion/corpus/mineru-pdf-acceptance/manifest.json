@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1.0",
+  "generatorVersion": "mineru-1.0",
+  "name": "mineru-pdf-acceptance",
+  "purpose": "synthetic PDF parsing correctness only; not a performance corpus",
+  "seed": 0,
+  "expectedTotalChunks": null,
+  "files": [
+    {
+      "name": "ordinary.pdf",
+      "byteSize": 1711,
+      "sha256": "41fa22f962c648eec45bf93e0245bf3a1729f5d47d6916c9967982ed7b810fe3",
+      "expectedChunkCount": null
+    },
+    {
+      "name": "scanned.pdf",
+      "byteSize": 28326,
+      "sha256": "6f2cff9027b7ded188200b25bcc83cf3fa07083c7277120240d7bf9dd72d5398",
+      "expectedChunkCount": null
+    },
+    {
+      "name": "multicolumn.pdf",
+      "byteSize": 1847,
+      "sha256": "af2fa89ee1ca5459b51e40958ccdb57122c3adae771b5bc7038ba457ba6d53c9",
+      "expectedChunkCount": null
+    },
+    {
+      "name": "tables.pdf",
+      "byteSize": 3182,
+      "sha256": "1db6989d0ee701f5da4ad40b63461717c84d197b345f5ad1dac4d3271d025f4b",
+      "expectedChunkCount": null
+    }
+  ]
+}

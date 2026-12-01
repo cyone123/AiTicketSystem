@@ -191,6 +191,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
         ragEvalDatasetService.markCasesReviewNeededBySourceDocument(documentId);
         ingestorUtils.deleteEmbeddings(documentId);
         sourceDocumentMapper.deleteById(documentId);
+        ingestorUtils.deleteParsingArtifacts(documentId);
     }
 
     @Override

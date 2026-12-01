@@ -243,6 +243,13 @@ public class ElasticsearchChunkIndexService {
         propertiesMapping.put("ingest_version", Map.of("type", "keyword"));
         propertiesMapping.put("ingest_job_id", Map.of("type", "keyword"));
 
+        propertiesMapping.put("heading_path", Map.of("type", "keyword", "index", false));
+        propertiesMapping.put("page_start", Map.of("type", "keyword", "index", false));
+        propertiesMapping.put("page_end", Map.of("type", "keyword", "index", false));
+        propertiesMapping.put("source_block_ids", Map.of("type", "keyword", "index", false));
+        propertiesMapping.put("content_type", Map.of("type", "keyword", "index", false));
+        propertiesMapping.put("parser_version", Map.of("type", "keyword", "index", false));
+        propertiesMapping.put("asset_refs", Map.of("type", "keyword", "index", false));
         return Map.of("mappings", Map.of("properties", propertiesMapping));
     }
 
@@ -341,6 +348,13 @@ public class ElasticsearchChunkIndexService {
                     .createdAt(asString(source.get("created_at")))
                     .ingestVersion(asString(source.get("ingest_version")))
                     .ingestJobId(asString(source.get("ingest_job_id")))
+                    .headingPath(asString(source.get("heading_path")))
+                    .pageStart(asString(source.get("page_start")))
+                    .pageEnd(asString(source.get("page_end")))
+                    .sourceBlockIds(asString(source.get("source_block_ids")))
+                    .contentType(asString(source.get("content_type")))
+                    .parserVersion(asString(source.get("parser_version")))
+                    .assetRefs(asString(source.get("asset_refs")))
                     .build());
         }
         return documents;

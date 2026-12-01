@@ -2,6 +2,9 @@ package com.smartticket.ai.utils;
 
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService;
+import com.smartticket.ai.parsing.DocumentParsingService;
+import com.smartticket.ai.parsing.ParsedDocument;
+import com.smartticket.ai.parsing.ParsingArtifactStore;
 import com.smartticket.ai.preprocessor.DocumentPreprocessingService;
 import com.smartticket.ai.preprocessor.IngestionProgressReporter;
 import com.smartticket.ai.preprocessor.IngestionRunContext;
@@ -25,6 +28,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
 import java.util.Optional;
 
 @Slf4j
@@ -48,6 +52,12 @@ public class EmbeddingStoreIngestorUtils {
 
     @Resource
     private DocumentIngestionProperties ingestionProperties;
+
+    @Resource
+    private DocumentParsingService mineruParser;
+
+    @Resource
+    private ParsingArtifactStore parsingArtifactStore;
 
     /**
      * 文档入库主方法（使用增强预处理）
@@ -77,23 +87,27 @@ public class EmbeddingStoreIngestorUtils {
                     .map(f -> f.substring(filename.lastIndexOf(".")))
                     .orElse("");
 
-            // 选择解析器
-            DocumentParser documentParser = selectParser(extension);
             context.reporter().report(DocumentIngestJobPhase.PARSING, 0, 0);
-
-            // 加载文档
             long parsingStartedAt = System.nanoTime();
-            Document document;
+            Document document = null;
+            ParsedDocument parsed = null;
             try {
-                document = FileSystemDocumentLoader.loadDocument(
-                        fileProperties.getLocation() + sourceDocument.getStorageName(),
-                        documentParser
-                );
+                Path file = Path.of(fileProperties.getLocation(), sourceDocument.getStorageName());
+                if (mineruParser.supports(extension)) {
+                    parsed = mineruParser.parse(file, sourceDocument, job, context.reporter());
+                } else {
+                    document = FileSystemDocumentLoader.loadDocument(file, selectParser(extension));
+                }
             } finally {
                 context.getMetrics().recordParsingDuration(System.nanoTime() - parsingStartedAt);
             }
+            context.reporter().assertOwned();
             context.reporter().report(DocumentIngestJobPhase.PARSING, 1, 1);
-            preprocessingService.ingestWithPreprocessing(document, sourceDocument, context);
+            if (parsed != null) {
+                preprocessingService.ingestParsedDocument(parsed, sourceDocument, context);
+            } else {
+                preprocessingService.ingestWithPreprocessing(document, sourceDocument, context);
+            }
 
             // 更新状态为已处理
             if (job == null) {
@@ -145,6 +159,10 @@ public class EmbeddingStoreIngestorUtils {
             case ".docx", ".doc" -> new ApachePoiDocumentParser();
             default -> new ApacheTikaDocumentParser();
         };
+    }
+
+    public void deleteParsingArtifacts(Long documentId) {
+        parsingArtifactStore.deleteDocument(documentId);
     }
 
     public void deleteEmbeddings(Long documentId) {
