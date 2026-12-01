@@ -186,9 +186,7 @@ class IngestionRoundRunner:
         experiment_id = _round_name(group.id, measured, round_number)
         storage_environment = {key: os.getenv(key) for key in (
             "BENCHMARK_MYSQL_URL", "BENCHMARK_MYSQL_USERNAME", "BENCHMARK_MYSQL_PASSWORD",
-            "BENCHMARK_REDIS_DATABASE", "BENCHMARK_PGVECTOR_HOST", "BENCHMARK_PGVECTOR_PORT",
-            "BENCHMARK_PGVECTOR_DATABASE", "BENCHMARK_PGVECTOR_USER", "BENCHMARK_PGVECTOR_PASSWORD",
-            "BENCHMARK_PGVECTOR_TABLE", "BENCHMARK_ELASTICSEARCH_URL", "BENCHMARK_ELASTICSEARCH_INDEX",
+            "BENCHMARK_REDIS_DATABASE", "BENCHMARK_ELASTICSEARCH_URL", "BENCHMARK_ELASTICSEARCH_INDEX",
             "BENCHMARK_UPLOAD_LOCATION",
         )}
         manifest = build_manifest(repo, {
@@ -258,7 +256,7 @@ class IngestionRoundRunner:
         }
         write_json_atomic(output_dir / "expected-chunks.json", expected_by_document)
         correctness = validate_with_storage(
-            batch_result, expected_by_document, elasticsearch_enabled=group.elasticsearch_enabled,
+            batch_result, expected_by_document,
             log_summary=log_summary, allow_retries=allow_retries,
         )
         write_json_atomic(output_dir / "correctness.json", correctness.to_dict())

@@ -62,19 +62,15 @@ langchain4j:
       base-url: ${BENCHMARK_REAL_EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
       model-name: ${BENCHMARK_REAL_EMBEDDING_MODEL:text-embedding-v4}
 
-embedding-store:
-  host: ${BENCHMARK_PGVECTOR_HOST:localhost}
-  port: ${BENCHMARK_PGVECTOR_PORT:5432}
-  database: ${BENCHMARK_PGVECTOR_DATABASE:postgres}
-  user: ${BENCHMARK_PGVECTOR_USER:postgres}
-  password: ${BENCHMARK_PGVECTOR_PASSWORD:password}
-  dimension: ${BENCHMARK_EMBEDDING_DIMENSION:1024}
-  table: ${BENCHMARK_PGVECTOR_TABLE:handbook_benchmark}
-
 rag:
+  ingestion:
+    elasticsearch-bulk-batch-size: ${RAG_INGESTION_ELASTICSEARCH_BULK_BATCH_SIZE:100}
   elasticsearch:
-    enabled: ${BENCHMARK_ELASTICSEARCH_ENABLED:false}
-    index-name: ${BENCHMARK_ELASTICSEARCH_INDEX:smartticket-rag-chunks-benchmark}
+    base-url: ${BENCHMARK_ELASTICSEARCH_URL:http://localhost:9200}
+    username: ${BENCHMARK_ELASTICSEARCH_USERNAME:}
+    password: ${BENCHMARK_ELASTICSEARCH_PASSWORD:}
+    vector-dimensions: ${BENCHMARK_EMBEDDING_DIMENSION:1024}
+    index-name: ${BENCHMARK_ELASTICSEARCH_INDEX:smartticket-rag-chunks-v2-benchmark}
   hybrid:
     strategy: ${BENCHMARK_RETRIEVAL_STRATEGY:VECTOR_ONLY}
     fusion-candidate-max-results: ${BENCHMARK_FUSION_CANDIDATE_MAX_RESULTS:12}

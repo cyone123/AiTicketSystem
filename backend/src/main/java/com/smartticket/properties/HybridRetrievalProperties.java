@@ -9,11 +9,7 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "rag.hybrid")
 public class HybridRetrievalProperties {
 
-    /**
-     * 当前真正生效的检索策略。默认 VECTOR_ONLY 与 Elasticsearch 默认关闭的运行配置保持一致，
-     * 避免配置名写着 Hybrid、实际却静默退化为纯向量。
-     */
-    private Strategy strategy = Strategy.VECTOR_ONLY;
+    private Strategy strategy = Strategy.HYBRID_RRF;
     private Integer vectorMaxResults = 8;
     private Double vectorMinScore = 0.0;
     private Integer bm25MaxResults = 8;

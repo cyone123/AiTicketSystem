@@ -9,8 +9,7 @@ public final class DocumentIngestJobPhase {
     public static final String PARSING = "PARSING";
     public static final String PREPROCESSING = "PREPROCESSING";
     public static final String EMBEDDING = "EMBEDDING";
-    public static final String VECTOR_INDEXING = "VECTOR_INDEXING";
-    public static final String BM25_INDEXING = "BM25_INDEXING";
+    public static final String INDEXING = "INDEXING";
     public static final String PUBLISHING = "PUBLISHING";
     public static final String CLEANUP = "CLEANUP";
     public static final String SUCCEEDED = "SUCCEEDED";

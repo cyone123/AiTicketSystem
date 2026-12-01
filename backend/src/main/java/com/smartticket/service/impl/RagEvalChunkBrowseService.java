@@ -88,9 +88,6 @@ public class RagEvalChunkBrowseService {
         if (!StringUtils.hasText(document.getReadyIngestVersion())) {
             throw new BusinessException("文档尚未完成入库，暂无可选择的Chunk");
         }
-        if (!elasticsearchChunkIndexService.isEnabled()) {
-            throw new BusinessException("Elasticsearch未启用，无法列出文档Chunk");
-        }
         List<ElasticsearchChunkDocument> chunks = elasticsearchChunkIndexService
                 .listBySourceDocument(documentId, document.getReadyIngestVersion(), MAX_CHUNKS);
         return chunks.stream()

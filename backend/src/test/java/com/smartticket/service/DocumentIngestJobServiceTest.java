@@ -198,7 +198,8 @@ class DocumentIngestJobServiceTest {
 
         fixture.service.processCandidate(3L);
 
-        verify(fixture.ingestorUtils).deleteEmbeddingsByVersion("staged-v2");
+        assertEquals(claimedJob.getLeaseToken(), claimedJob.getIngestVersion());
+        verify(fixture.ingestorUtils).deleteEmbeddingsByVersion(claimedJob.getIngestVersion());
         verify(fixture.sourceDocumentMapper, atLeastOnce()).update(any(Wrapper.class));
     }
 

@@ -1,11 +1,12 @@
 package com.smartticket.ai.elasticsearch;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartticket.entity.SourceDocument;
 import com.smartticket.properties.ElasticsearchProperties;
+import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
-import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
@@ -28,6 +29,7 @@ import java.util.Map;
 @Service
 public class ElasticsearchChunkIndexService {
 
+    private static final String EMBEDDING_FIELD = "embedding";
     private static final MediaType NDJSON = new MediaType(
             "application", "x-ndjson", StandardCharsets.UTF_8
     );
@@ -42,26 +44,9 @@ public class ElasticsearchChunkIndexService {
         this.restClient = buildClient(properties);
     }
 
-    @PostConstruct
-    public void validateConfiguration() {
-        if (!properties.isEnabled()) {
-            log.info("Elasticsearch BM25 retrieval is disabled");
-            return;
-        }
-        if (!StringUtils.hasText(properties.getBaseUrl())) {
-            log.warn("Elasticsearch is enabled but rag.elasticsearch.base-url is empty");
-        }
-        if (!StringUtils.hasText(properties.getIndexName())) {
-            log.warn("Elasticsearch is enabled but rag.elasticsearch.index-name is empty");
-        }
-    }
-
     public void ensureIndex() {
-        if (!properties.isEnabled()) {
-            return;
-        }
         try {
-            restClient.get()
+            restClient.head()
                     .uri("/{index}", properties.getIndexName())
                     .retrieve()
                     .toBodilessEntity();
@@ -70,67 +55,77 @@ public class ElasticsearchChunkIndexService {
                 throw e;
             }
             log.info("Creating Elasticsearch RAG chunk index: {}", properties.getIndexName());
-            restClient.put()
-                    .uri("/{index}", properties.getIndexName())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(indexDefinition())
-                    .retrieve()
-                    .toBodilessEntity();
+            try {
+                restClient.put()
+                        .uri("/{index}", properties.getIndexName())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(indexDefinition())
+                        .retrieve()
+                        .toBodilessEntity();
+            } catch (RestClientResponseException createError) {
+                JsonNode response = createError.getResponseBodyAs(JsonNode.class);
+                if (response == null || !"resource_already_exists_exception"
+                        .equals(response.path("error").path("type").asText())) {
+                    throw createError;
+                }
+            }
         }
     }
 
-    public void indexSegments(SourceDocument sourceDocument, List<TextSegment> segments) {
-        indexSegments(sourceDocument, segments, segments.size());
-    }
-
-    public boolean isEnabled() {
-        return properties.isEnabled();
-    }
-
-    public void indexSegments(SourceDocument sourceDocument, List<TextSegment> segments, int batchSize) {
-        if (!properties.isEnabled() || segments.isEmpty()) {
-            return;
-        }
-        ensureIndex();
-        List<ElasticsearchChunkDocument> documents = segments.stream()
-                .map(segment -> ElasticsearchChunkDocument.fromSegment(sourceDocument, segment))
-                .toList();
-        int safeBatchSize = Math.max(1, batchSize);
-        for (int start = 0; start < documents.size(); start += safeBatchSize) {
-            int end = Math.min(start + safeBatchSize, documents.size());
-            bulkUpsert(documents.subList(start, end), false);
-        }
-    }
-
-    public void bulkUpsert(List<ElasticsearchChunkDocument> documents) {
-        bulkUpsert(documents, true);
-    }
-
-    public void bulkUpsert(List<ElasticsearchChunkDocument> documents, boolean refresh) {
-        if (!properties.isEnabled() || documents.isEmpty()) {
-            return;
-        }
+    public void bulkIndex(SourceDocument sourceDocument, List<Embedding> embeddings, List<TextSegment> segments) {
         StringBuilder body = new StringBuilder();
-        for (ElasticsearchChunkDocument document : documents) {
+        for (int i = 0; i < segments.size(); i++) {
+            ElasticsearchChunkDocument document = ElasticsearchChunkDocument.fromSegment(sourceDocument, segments.get(i));
+            float[] vector = embeddings.get(i).vector();
+            if (vector.length != properties.getVectorDimensions()) {
+                throw new IllegalStateException("Embedding向量维度与Elasticsearch索引配置不一致: "
+                        + vector.length + " != " + properties.getVectorDimensions());
+            }
             body.append(toJson(Map.of("index", Map.of(
-                    "_index", properties.getIndexName(),
                     "_id", document.getId()
             )))).append('\n');
-            body.append(toJson(document.toSource())).append('\n');
+            Map<String, Object> source = document.toSource();
+            source.put(EMBEDDING_FIELD, vector);
+            body.append(toJson(source)).append('\n');
         }
 
-        restClient.post()
-                .uri(refresh ? "/_bulk?refresh=true" : "/_bulk")
+        JsonNode result = restClient.post()
+                .uri("/{index}/_bulk", properties.getIndexName())
                 .contentType(NDJSON)
                 // Pass bytes explicitly so StringHttpMessageConverter cannot fall back to ISO-8859-1.
                 .body(body.toString().getBytes(StandardCharsets.UTF_8))
                 .retrieve()
-                .toBodilessEntity();
-        log.info("Indexed {} chunks into Elasticsearch index {}", documents.size(), properties.getIndexName());
+                .body(JsonNode.class);
+        if (result == null || !result.path("errors").isBoolean() || result.path("items").size() != segments.size()) {
+            throw new IllegalStateException("Elasticsearch Bulk 返回的写入结果不完整");
+        }
+        if (result.path("errors").asBoolean()) {
+            for (JsonNode item : result.path("items")) {
+                JsonNode index = item.path("index");
+                if (index.has("error")) {
+                    throw new IllegalStateException("Elasticsearch Bulk 写入失败，chunk=" + index.path("_id").asText()
+                            + "，status=" + index.path("status").asInt()
+                            + "，type=" + index.path("error").path("type").asText());
+                }
+            }
+            throw new IllegalStateException("Elasticsearch Bulk 写入失败");
+        }
+        log.debug("Indexed {} chunks into Elasticsearch index {}", segments.size(), properties.getIndexName());
+    }
+
+    public void refreshIndex() {
+        JsonNode result = restClient.post()
+                .uri("/{index}/_refresh", properties.getIndexName())
+                .retrieve()
+                .body(JsonNode.class);
+        JsonNode failedShards = result == null ? null : result.path("_shards").path("failed");
+        if (failedShards == null || failedShards.asInt(-1) != 0) {
+            throw new IllegalStateException("Elasticsearch 刷新索引失败");
+        }
     }
 
     public List<ElasticsearchChunkDocument> search(String query, int maxResults) {
-        if (!properties.isEnabled() || !StringUtils.hasText(query) || maxResults <= 0) {
+        if (!StringUtils.hasText(query) || maxResults <= 0) {
             return List.of();
         }
         ensureIndex();
@@ -143,7 +138,7 @@ public class ElasticsearchChunkIndexService {
 
     public List<ElasticsearchChunkDocument> search(String query, int maxResults,
                                                    List<String> knowledgeBaseIds) {
-        if (!properties.isEnabled() || !StringUtils.hasText(query) || maxResults <= 0
+        if (!StringUtils.hasText(query) || maxResults <= 0
                 || knowledgeBaseIds == null || knowledgeBaseIds.isEmpty()) {
             return List.of();
         }
@@ -159,9 +154,26 @@ public class ElasticsearchChunkIndexService {
         return executeSearch(request);
     }
 
+    public List<ElasticsearchChunkDocument> searchVector(float[] vector, int maxResults, double minScore,
+                                                          List<String> knowledgeBaseIds) {
+        ensureIndex();
+        return executeSearch(vectorSearchRequest(vector, maxResults, minScore, knowledgeBaseIds));
+    }
+
+    Map<String, Object> vectorSearchRequest(float[] vector, int maxResults, double minScore,
+                                             List<String> knowledgeBaseIds) {
+        Map<String, Object> knn = new LinkedHashMap<>();
+        knn.put("field", EMBEDDING_FIELD);
+        knn.put("query_vector", vector);
+        knn.put("k", maxResults);
+        knn.put("num_candidates", Math.min(10_000L, maxResults * 10L));
+        knn.put("filter", Map.of("terms", Map.of("knowledge_base_id", knowledgeBaseIds)));
+        return Map.of("size", maxResults, "min_score", minScore, "knn", knn);
+    }
+
     private List<ElasticsearchChunkDocument> executeSearch(Map<String, Object> request) {
         Map<String, Object> response = restClient.post()
-                .uri("/{index}/_search", properties.getIndexName())
+                .uri("/{index}/_search?allow_partial_search_results=false", properties.getIndexName())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(request)
                 .retrieve()
@@ -172,34 +184,19 @@ public class ElasticsearchChunkIndexService {
     }
 
     public List<ElasticsearchChunkDocument> listBySourceDocument(Long documentId, String ingestVersion, int maxResults) {
-        if (!properties.isEnabled() || documentId == null || maxResults <= 0) {
+        if (documentId == null || maxResults <= 0) {
             return List.of();
         }
         ensureIndex();
-        Map<String, Object> request = listBySourceDocumentRequest(documentId, ingestVersion, maxResults);
-
-        Map<String, Object> response = restClient.post()
-                .uri("/{index}/_search", properties.getIndexName())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(request)
-                .retrieve()
-                .body(new ParameterizedTypeReference<Map<String, Object>>() {
-                });
-
-        return parseHits(response);
+        return executeSearch(listBySourceDocumentRequest(documentId, ingestVersion, maxResults));
     }
 
     public void deleteBySourceDocumentId(Long documentId) {
-        if (!properties.isEnabled() || documentId == null) {
+        if (documentId == null) {
             return;
         }
         ensureIndex();
-        restClient.post()
-                .uri("/{index}/_delete_by_query?refresh=true&conflicts=proceed", properties.getIndexName())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(deleteBySourceDocumentRequest(documentId))
-                .retrieve()
-                .toBodilessEntity();
+        deleteMatching(deleteBySourceDocumentRequest(documentId));
         log.info("Deleted Elasticsearch chunks for source_doc_id={}", documentId);
     }
 
@@ -232,6 +229,13 @@ public class ElasticsearchChunkIndexService {
 
         Map<String, Object> propertiesMapping = new LinkedHashMap<>();
         propertiesMapping.put("text", textMapping);
+        propertiesMapping.put(EMBEDDING_FIELD, Map.of(
+                "type", "dense_vector",
+                "dims", properties.getVectorDimensions(),
+                "index", true,
+                "similarity", "cosine",
+                "index_options", Map.of("type", "hnsw")
+        ));
         propertiesMapping.put("source_doc_id", Map.of("type", "keyword"));
         propertiesMapping.put("knowledge_base_id", Map.of("type", "keyword"));
         propertiesMapping.put("title", Map.of("type", "keyword"));
@@ -260,17 +264,27 @@ public class ElasticsearchChunkIndexService {
     }
 
     public void deleteByIngestVersion(String ingestVersion) {
-        if (!properties.isEnabled() || !StringUtils.hasText(ingestVersion)) {
+        if (!StringUtils.hasText(ingestVersion)) {
             return;
         }
         ensureIndex();
-        restClient.post()
+        deleteMatching(deleteByIngestVersionRequest(ingestVersion));
+        log.info("Deleted Elasticsearch chunks for ingest_version={}", ingestVersion);
+    }
+
+    private void deleteMatching(Map<String, Object> request) {
+        // A failed Bulk can leave successful items that are still invisible to delete-by-query.
+        refreshIndex();
+        JsonNode result = restClient.post()
                 .uri("/{index}/_delete_by_query?refresh=true&conflicts=proceed", properties.getIndexName())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(deleteByIngestVersionRequest(ingestVersion))
+                .body(request)
                 .retrieve()
-                .toBodilessEntity();
-        log.info("Deleted Elasticsearch chunks for ingest_version={}", ingestVersion);
+                .body(JsonNode.class);
+        if (result == null || result.path("timed_out").asBoolean(true)
+                || result.path("version_conflicts").asLong() != 0 || !result.path("failures").isEmpty()) {
+            throw new IllegalStateException("Elasticsearch 清理索引未完成");
+        }
     }
 
     Map<String, Object> deleteByIngestVersionRequest(String ingestVersion) {

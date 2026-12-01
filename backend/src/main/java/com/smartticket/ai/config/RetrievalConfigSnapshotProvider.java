@@ -62,9 +62,10 @@ public class RetrievalConfigSnapshotProvider {
         snapshot.put("strategy", hybrid.getStrategy().name());
         snapshot.put("vectorEnabled", hybrid.getStrategy().usesVector());
         snapshot.put("bm25Requested", hybrid.getStrategy().usesBm25());
-        snapshot.put("bm25Active", hybrid.getStrategy().usesBm25() && elasticsearch.isEnabled());
+        snapshot.put("bm25Active", hybrid.getStrategy().usesBm25());
         snapshot.put("vectorMaxResults", hybrid.getVectorMaxResults());
         snapshot.put("vectorMinScore", hybrid.getVectorMinScore());
+        snapshot.put("vectorDimensions", elasticsearch.getVectorDimensions());
         snapshot.put("bm25MaxResults", hybrid.getBm25MaxResults());
         snapshot.put("fusionCandidateMaxResults", hybrid.getFusionCandidateMaxResults());
         snapshot.put("finalMaxResults", hybrid.getFinalMaxResults());
@@ -79,9 +80,6 @@ public class RetrievalConfigSnapshotProvider {
         appendRouterSnapshot(snapshot);
 
         List<String> warnings = new ArrayList<>();
-        if (hybrid.getStrategy().usesBm25() && !elasticsearch.isEnabled()) {
-            warnings.add("BM25_REQUESTED_BUT_ELASTICSEARCH_DISABLED");
-        }
         if (hybrid.getStrategy().usesReranker() && !isRerankerActive()) {
             warnings.add("RERANK_REQUESTED_BUT_NOT_CONFIGURED");
         }

@@ -5,7 +5,6 @@ import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.HybridRetrievalProperties;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
-import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -41,7 +40,6 @@ class KnowledgeBaseRetrieverFactoryTest {
         HybridRetrievalProperties properties = new HybridRetrievalProperties();
         properties.setStrategy(strategy);
         KnowledgeBaseRetrieverFactory factory = new KnowledgeBaseRetrieverFactory(
-                mock(PgVectorEmbeddingStore.class),
                 mock(EmbeddingModel.class),
                 mock(ElasticsearchChunkIndexService.class),
                 properties,

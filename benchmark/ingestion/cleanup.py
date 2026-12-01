@@ -18,13 +18,12 @@ from benchmark.tools.experiment_manifest import sanitize
 from .storage import (
     ElasticsearchConfig,
     MySqlConfig,
-    PgVectorConfig,
     StorageError,
 )
 
 ACKNOWLEDGMENT = "DELETE_BENCHMARK_RUN"
 DROP_ACKNOWLEDGMENT = "DROP_DEDICATED_BENCHMARK_RESOURCES"
-KNOWN_UNSAFE = {"handbook", "smartticket-rag-chunks", "ai_project", "mysql", "postgres"}
+KNOWN_UNSAFE = {"handbook", "smartticket-rag-chunks", "smartticket-rag-chunks-v2", "ai_project", "mysql"}
 _UNRESOLVED = re.compile(r"\$\{|%[A-Za-z_][A-Za-z0-9_]*%|\$[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -37,7 +36,6 @@ class CleanupTargets:
     profile: str
     marker: str
     mysql_database: str
-    pgvector_table: str
     elasticsearch_url: str
     elasticsearch_index: str
     backend_url: str
@@ -72,11 +70,9 @@ def resolve_targets(repo: Path, result_path: Path, *, acknowledgment: str,
     if not marker or _UNRESOLVED.search(marker):
         raise CleanupRefused("benchmark marker must be a resolved non-empty value")
     mysql = MySqlConfig.from_env()
-    pg = PgVectorConfig.from_env()
     es = ElasticsearchConfig.from_env()
     backend = (backend_url or os.getenv("BENCHMARK_BASE_URL", "http://localhost:8080")).rstrip("/")
     _require_marker(mysql.database, marker, "MySQL database")
-    _require_marker(pg.table, marker, "PgVector table")
     _require_marker(es.index, marker, "Elasticsearch index")
     _local_endpoint(es.base_url, "Elasticsearch URL")
     _local_endpoint(backend, "backend URL")
@@ -86,7 +82,7 @@ def resolve_targets(repo: Path, result_path: Path, *, acknowledgment: str,
         raise CleanupRefused("result path must be a strict child of benchmark/results")
     if _UNRESOLVED.search(str(resolved_result)):
         raise CleanupRefused("result path contains an unresolved variable")
-    return CleanupTargets(active_profile, marker, mysql.database, pg.table, es.base_url, es.index,
+    return CleanupTargets(active_profile, marker, mysql.database, es.base_url, es.index,
                           backend, resolved_result, results_root)
 
 
@@ -102,22 +98,17 @@ def _load_scope(result_path: Path) -> dict[str, Any]:
     versions = sorted({str(job.get("ingestVersion")) for job in jobs if job.get("ingestVersion")})
     if not documents or not job_ids or not versions:
         raise CleanupRefused("run scope did not resolve exact document, job, and ingest-version identifiers")
-    manifest_path = result_path / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
-    es_enabled = bool(((manifest.get("parameters") or {}).get("group") or {}).get("elasticsearch_enabled"))
-    return {"documentIds": documents, "jobIds": job_ids, "ingestVersions": versions,
-            "elasticsearchEnabled": es_enabled}
+    return {"documentIds": documents, "jobIds": job_ids, "ingestVersions": versions}
 
 
 def cleanup_plan(targets: CleanupTargets, scope: Mapping[str, Any], *,
                  delete_results: bool, drop_dedicated: bool) -> dict[str, Any]:
     serialized_scope = {key: (list(value) if isinstance(value, (list, tuple)) else value) for key, value in scope.items()}
-    es_actions = ["delete Elasticsearch run documents"] if scope.get("elasticsearchEnabled") or drop_dedicated else ["skip Elasticsearch: disabled for this run"]
     return {"targets": targets.redacted(), "scope": serialized_scope,
-            "actions": es_actions + ["delete PgVector run versions",
+            "actions": ["delete Elasticsearch run documents",
                         "delete MySQL run jobs and source documents"]
                        + (["delete exact result directory"] if delete_results else [])
-                       + (["drop dedicated PgVector table and Elasticsearch index"] if drop_dedicated else []),
+                       + (["drop dedicated Elasticsearch index"] if drop_dedicated else []),
             "idempotent": True}
 
 
@@ -131,32 +122,23 @@ def execute_cleanup(targets: CleanupTargets, scope: Mapping[str, Any], *,
     jobs = list(scope["jobIds"])
     es = ElasticsearchConfig.from_env()
     auth = (es.username, es.password or "") if es.username else None
-    if scope.get("elasticsearchEnabled") or drop_dedicated:
-        response = requests.post(
-            f"{es.base_url}/{es.index}/_delete_by_query", auth=auth, timeout=(5, 30),
-            json={"query": {"bool": {"should": [
-                {"terms": {"source_doc_id": documents}}, {"terms": {"ingest_version": versions}}
-            ], "minimum_should_match": 1}}},
-        )
-        if response.status_code not in {200, 404}:
-            raise StorageError(f"Elasticsearch cleanup failed: {sanitize(response.text)}")
-
-    pg = PgVectorConfig.from_env()
-    try:
-        import psycopg  # type: ignore
-        from psycopg import sql  # type: ignore
-    except ImportError as exc:
-        raise StorageError("psycopg is required for cleanup") from exc
-    with (
-        psycopg.connect(host=pg.host, port=pg.port, dbname=pg.database, user=pg.user,
-                        password=pg.password, connect_timeout=5) as connection,
-        connection.cursor() as cursor,
-    ):
-        cursor.execute(sql.SQL("DELETE FROM {} WHERE metadata->>'source_doc_id' = ANY(%s) "
-                               "OR metadata->>'ingest_version' = ANY(%s)").format(sql.Identifier(pg.table)),
-                       (documents, versions))
-        if drop_dedicated:
-            cursor.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(sql.Identifier(pg.table)))
+    index_url = f"{targets.elasticsearch_url}/{targets.elasticsearch_index}"
+    refresh = requests.post(f"{index_url}/_refresh", auth=auth, timeout=(5, 30))
+    if refresh.status_code not in {200, 404} or (refresh.ok and refresh.json()["_shards"]["failed"]):
+        raise StorageError(f"Elasticsearch cleanup refresh failed: {sanitize(refresh.text)}")
+    response = requests.post(
+        f"{index_url}/_delete_by_query", auth=auth, timeout=(5, 30),
+        params={"refresh": "true"},
+        json={"query": {"bool": {"should": [
+            {"terms": {"source_doc_id": documents}}, {"terms": {"ingest_version": versions}}
+        ], "minimum_should_match": 1}}},
+    )
+    if response.status_code not in {200, 404}:
+        raise StorageError(f"Elasticsearch cleanup failed: {sanitize(response.text)}")
+    if response.ok:
+        result = response.json()
+        if result.get("failures") or result.get("timed_out") or result.get("version_conflicts"):
+            raise StorageError("Elasticsearch cleanup did not delete all matching chunks")
 
     mysql = MySqlConfig.from_env()
     try:
@@ -172,7 +154,7 @@ def execute_cleanup(targets: CleanupTargets, scope: Mapping[str, Any], *,
             cursor.execute(f"DELETE FROM source_document WHERE id IN ({placeholders_documents})", documents)
         connection.commit()
     if drop_dedicated:
-        response = requests.delete(f"{es.base_url}/{es.index}", auth=auth, timeout=(5, 30))
+        response = requests.delete(index_url, auth=auth, timeout=(5, 30))
         if response.status_code not in {200, 404}:
             raise StorageError(f"Elasticsearch index removal failed: {sanitize(response.text)}")
     if delete_results and targets.result_path.exists():

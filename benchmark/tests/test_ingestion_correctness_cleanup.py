@@ -20,8 +20,8 @@ def fixtures():
     jobs = [{"id": "1", "documentId": "10", "status": "SUCCEEDED", "attemptCount": 1,
              "ingestVersion": "v1"}]
     sources = [{"id": "10", "readyIngestVersion": "v1"}]
-    vectors = [{"sourceDocumentId": "10", "ingestVersion": "v1", "chunkIndex": "0"},
-               {"sourceDocumentId": "10", "ingestVersion": "v1", "chunkIndex": "1"}]
+    vectors = [{"sourceDocumentId": "10", "ingestVersion": "v1", "chunkIndex": "0", "hasEmbedding": True},
+               {"sourceDocumentId": "10", "ingestVersion": "v1", "chunkIndex": "1", "hasEmbedding": True}]
     return batch, jobs, sources, vectors
 
 
@@ -30,13 +30,11 @@ class CorrectnessTests(unittest.TestCase):
         batch, jobs, sources, vectors = fixtures()
         return validate_round(changes.get("batch", batch), changes.get("jobs", jobs),
                               changes.get("sources", sources), changes.get("vectors", vectors),
-                              {"10": 2}, elasticsearch_enabled=changes.get("es_enabled", False),
-                              elasticsearch_rows=changes.get("es", []), allow_retries=changes.get("allow_retries", False))
+                              {"10": 2}, allow_retries=changes.get("allow_retries", False))
 
-    def test_passing_vector_only_round_and_explicit_es_skip(self):
+    def test_passing_elasticsearch_round(self):
         result = self.validate()
         self.assertTrue(result.passed)
-        self.assertIn("explicitly skipped", next(item.message for item in result.invariants if item.name == "elasticsearch-parity"))
 
     def test_retries_incomplete_wrong_version_count_and_duplicate_fail(self):
         _, jobs, _, vectors = fixtures()
@@ -52,11 +50,10 @@ class CorrectnessTests(unittest.TestCase):
                 self.assertFalse(self.validate(**changes).passed)
         self.assertTrue(self.validate(jobs=[{**jobs[0], "attemptCount": 2}], allow_retries=True).passed)
 
-    def test_elasticsearch_parity_and_version_are_required_when_enabled(self):
+    def test_elasticsearch_embeddings_and_current_versions_are_required(self):
         _, _, _, vectors = fixtures()
-        self.assertTrue(self.validate(es_enabled=True, es=vectors).passed)
-        self.assertFalse(self.validate(es_enabled=True, es=vectors[:1]).passed)
-        self.assertFalse(self.validate(es_enabled=True, es=[{**row, "ingestVersion": "old"} for row in vectors]).passed)
+        self.assertFalse(self.validate(vectors=[{**vectors[0], "hasEmbedding": False}, vectors[1]]).passed)
+        self.assertFalse(self.validate(vectors=[{**row, "ingestVersion": "old"} for row in vectors]).passed)
 
     def test_recursive_secret_redaction(self):
         payload = sanitize({"password": "p", "nested": [{"authorization": "Bearer secret"}],
@@ -71,7 +68,6 @@ class CleanupGuardTests(unittest.TestCase):
         return {
             "SPRING_PROFILES_ACTIVE": "benchmark",
             "BENCHMARK_MYSQL_URL": "jdbc:mysql://localhost:3306/ai_ticket_benchmark",
-            "BENCHMARK_PGVECTOR_TABLE": "handbook_benchmark",
             "BENCHMARK_ELASTICSEARCH_URL": "http://localhost:9200",
             "BENCHMARK_ELASTICSEARCH_INDEX": "smartticket-rag-chunks-benchmark",
         }
@@ -82,8 +78,7 @@ class CleanupGuardTests(unittest.TestCase):
             run = repo / "benchmark" / "results" / "suite" / "A0-r1"
             run.mkdir(parents=True)
             targets = resolve_targets(repo, run, acknowledgment=ACKNOWLEDGMENT)
-            plan = cleanup_plan(targets, {"documentIds": ["1"], "jobIds": ["2"], "ingestVersions": ["v"],
-                                                  "elasticsearchEnabled": False},
+            plan = cleanup_plan(targets, {"documentIds": ["1"], "jobIds": ["2"], "ingestVersions": ["v"]},
                                 delete_results=False, drop_dedicated=False)
             self.assertTrue(plan["idempotent"])
             self.assertTrue(run.exists())
@@ -94,7 +89,6 @@ class CleanupGuardTests(unittest.TestCase):
             cases = [
                 ({"SPRING_PROFILES_ACTIVE": "default"}, ACKNOWLEDGMENT, run),
                 (self._env(), "wrong", run),
-                ({**self._env(), "BENCHMARK_PGVECTOR_TABLE": "handbook"}, ACKNOWLEDGMENT, run),
                 ({**self._env(), "BENCHMARK_ELASTICSEARCH_INDEX": "smartticket-rag-chunks"}, ACKNOWLEDGMENT, run),
                 ({**self._env(), "BENCHMARK_MYSQL_URL": "jdbc:mysql://localhost:3306/ai_project"}, ACKNOWLEDGMENT, run),
                 ({**self._env(), "BENCHMARK_ELASTICSEARCH_URL": "https://production.example"}, ACKNOWLEDGMENT, run),

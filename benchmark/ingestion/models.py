@@ -58,10 +58,7 @@ class ExperimentGroup:
     embedding_queue_capacity: int
     embedding_max_in_flight_per_document: int
     embedding_batch_size: int
-    vector_write_batch_size: int
     elasticsearch_bulk_batch_size: int
-    pgvector_pool_size: int
-    elasticsearch_enabled: bool
     warmup_rounds: int
     measured_rounds: int
     embedding_delay_ms: int
@@ -78,10 +75,7 @@ class ExperimentGroup:
             "RAG_INGESTION_EMBEDDING_QUEUE_CAPACITY": self.embedding_queue_capacity,
             "RAG_INGESTION_EMBEDDING_MAX_IN_FLIGHT_PER_DOCUMENT": self.embedding_max_in_flight_per_document,
             "RAG_INGESTION_EMBEDDING_BATCH_SIZE": self.embedding_batch_size,
-            "RAG_INGESTION_VECTOR_WRITE_BATCH_SIZE": self.vector_write_batch_size,
             "RAG_INGESTION_ELASTICSEARCH_BULK_BATCH_SIZE": self.elasticsearch_bulk_batch_size,
-            "EMBEDDING_STORE_MAXIMUM_POOL_SIZE": self.pgvector_pool_size,
-            "BENCHMARK_ELASTICSEARCH_ENABLED": str(self.elasticsearch_enabled).lower(),
             "BENCHMARK_EMBEDDING_DELAY_MS": self.embedding_delay_ms,
             "BENCHMARK_INGESTION_MODEL_MODE": self.model_mode,
         }

@@ -83,10 +83,8 @@ class MineruIngestionIntegrationTest {
     void parsedShortChunksReceiveFinalIndexesAndUseBoundedEmbeddingPipeline() {
         var preprocessing = new DocumentPreprocessingService();
         var embedding = mock(dev.langchain4j.model.embedding.EmbeddingModel.class);
-        var vectors = mock(dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore.class);
         var es = mock(com.smartticket.ai.elasticsearch.ElasticsearchChunkIndexService.class);
         ReflectionTestUtils.setField(preprocessing, "embeddingModel", embedding);
-        ReflectionTestUtils.setField(preprocessing, "embeddingStore", vectors);
         ReflectionTestUtils.setField(preprocessing, "elasticsearchChunkIndexService", es);
         ReflectionTestUtils.setField(preprocessing, "embeddingExecutor", (java.util.concurrent.Executor) Runnable::run);
         when(embedding.embedAll(anyList())).thenAnswer(call -> {
@@ -101,7 +99,7 @@ class MineruIngestionIntegrationTest {
         preprocessing.ingestParsedDocument(parsed, source, context);
         @SuppressWarnings("unchecked")
         org.mockito.ArgumentCaptor<List<dev.langchain4j.data.segment.TextSegment>> captor = org.mockito.ArgumentCaptor.forClass(List.class);
-        verify(es).indexSegments(eq(source), captor.capture(), anyInt());
+        verify(es).bulkIndex(eq(source), anyList(), captor.capture());
         var chunks = captor.getValue();
         assertEquals(2, chunks.size());
         assertEquals("0", chunks.getFirst().metadata().getString("chunk_index"));
@@ -109,7 +107,6 @@ class MineruIngestionIntegrationTest {
         assertEquals("2", chunks.getFirst().metadata().getString("total_chunks"));
         assertEquals("new-version", chunks.getFirst().metadata().getString("ingest_version"));
         assertEquals("2", chunks.getLast().metadata().getString("page_start"));
-        verify(vectors).addAll(anyList(), eq(chunks));
     }
 
     EmbeddingStoreIngestorUtils ingestor(MineruDocumentParsingService parser, DocumentPreprocessingService preprocessing) {

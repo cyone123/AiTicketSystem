@@ -8,7 +8,6 @@ import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
-import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -22,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -30,10 +31,9 @@ import static org.mockito.Mockito.when;
 class DocumentPreprocessingServiceIngestionTest {
 
     @Test
-    void ingestWithPreprocessingWritesPgVectorAndElasticsearch() {
+    void ingestWithPreprocessingWritesPairedChunksAndRefreshesAfterBulk() {
         DocumentPreprocessingService service = spy(new DocumentPreprocessingService());
         EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
-        PgVectorEmbeddingStore embeddingStore = mock(PgVectorEmbeddingStore.class);
         ElasticsearchChunkIndexService chunkIndexService = mock(ElasticsearchChunkIndexService.class);
         SourceDocument sourceDocument = sourceDocument();
         Document document = Document.from("ignored");
@@ -43,21 +43,21 @@ class DocumentPreprocessingServiceIngestionTest {
         doReturn(segments).when(service).preprocess(any(Document.class), any(SourceDocument.class), any(IngestionRunContext.class));
         when(embeddingModel.embedAll(segments)).thenReturn(Response.from(embeddings));
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
-        ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
         ReflectionTestUtils.setField(service, "embeddingExecutor", (java.util.concurrent.Executor) Runnable::run);
 
         service.ingestWithPreprocessing(document, sourceDocument);
 
-        verify(embeddingStore).addAll(embeddings, segments);
-        verify(chunkIndexService).indexSegments(sourceDocument, segments, 100);
+        var writes = inOrder(chunkIndexService);
+        writes.verify(chunkIndexService).ensureIndex();
+        writes.verify(chunkIndexService).bulkIndex(sourceDocument, embeddings, segments);
+        writes.verify(chunkIndexService).refreshIndex();
     }
 
     @Test
     void ingestWithPreprocessingPropagatesElasticsearchIndexingFailure() {
         DocumentPreprocessingService service = spy(new DocumentPreprocessingService());
         EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
-        PgVectorEmbeddingStore embeddingStore = mock(PgVectorEmbeddingStore.class);
         ElasticsearchChunkIndexService chunkIndexService = mock(ElasticsearchChunkIndexService.class);
         SourceDocument sourceDocument = sourceDocument();
         Document document = Document.from("ignored");
@@ -67,24 +67,22 @@ class DocumentPreprocessingServiceIngestionTest {
         doReturn(segments).when(service).preprocess(any(Document.class), any(SourceDocument.class), any(IngestionRunContext.class));
         when(embeddingModel.embedAll(segments)).thenReturn(Response.from(embeddings));
         doThrow(new IllegalStateException("es down")).when(chunkIndexService)
-                .indexSegments(sourceDocument, segments, 100);
+                .bulkIndex(sourceDocument, embeddings, segments);
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
-        ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
         ReflectionTestUtils.setField(service, "embeddingExecutor", (java.util.concurrent.Executor) Runnable::run);
 
         assertThrows(IllegalStateException.class,
                 () -> service.ingestWithPreprocessing(document, sourceDocument));
 
-        verify(embeddingStore).addAll(embeddings, segments);
-        verify(chunkIndexService).indexSegments(sourceDocument, segments, 100);
+        verify(chunkIndexService).bulkIndex(sourceDocument, embeddings, segments);
+        verify(chunkIndexService, never()).refreshIndex();
     }
 
     @Test
-    void ingestWithPreprocessingSplitsEmbeddingAndVectorBatches() {
+    void ingestWithPreprocessingSplitsEmbeddingAndBulkBatches() {
         DocumentPreprocessingService service = spy(new DocumentPreprocessingService());
         EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
-        PgVectorEmbeddingStore embeddingStore = mock(PgVectorEmbeddingStore.class);
         ElasticsearchChunkIndexService chunkIndexService = mock(ElasticsearchChunkIndexService.class);
         SourceDocument sourceDocument = sourceDocument();
         Document document = Document.from("ignored");
@@ -98,7 +96,6 @@ class DocumentPreprocessingServiceIngestionTest {
                 .embeddingBatchSize(2)
                 .embeddingConcurrency(2)
                 .embeddingMaxInFlightPerDocument(2)
-                .vectorWriteBatchSize(3)
                 .elasticsearchBulkBatchSize(2)
                 .maxChunkCount(10)
                 .progressReporter(IngestionProgressReporter.noop())
@@ -107,9 +104,7 @@ class DocumentPreprocessingServiceIngestionTest {
         doReturn(segments).when(service).preprocess(document, sourceDocument, context);
         when(embeddingModel.embedAll(segments.subList(0, 2))).thenReturn(Response.from(firstEmbeddings));
         when(embeddingModel.embedAll(segments.subList(2, 3))).thenReturn(Response.from(secondEmbeddings));
-        when(chunkIndexService.isEnabled()).thenReturn(true);
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
-        ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
         ReflectionTestUtils.setField(service, "embeddingExecutor", (java.util.concurrent.Executor) Runnable::run);
 
@@ -117,17 +112,12 @@ class DocumentPreprocessingServiceIngestionTest {
 
         verify(embeddingModel).embedAll(segments.subList(0, 2));
         verify(embeddingModel).embedAll(segments.subList(2, 3));
-        verify(embeddingStore).addAll(
-                List.of(firstEmbeddings.get(0), firstEmbeddings.get(1), secondEmbeddings.get(0)),
-                segments
-        );
-        verify(chunkIndexService).indexSegments(sourceDocument, segments, 2);
+        verify(chunkIndexService).bulkIndex(sourceDocument, firstEmbeddings, segments.subList(0, 2));
+        verify(chunkIndexService).bulkIndex(sourceDocument, secondEmbeddings, segments.subList(2, 3));
         assertEquals(3, context.getMetrics().getChunkCount());
         assertEquals(2, context.getMetrics().getEmbeddingBatchCount());
-        assertEquals(1, context.getMetrics().getPgVectorWriteBatchCount());
         assertEquals(2, context.getMetrics().getElasticsearchWriteBatchCount());
         assertTrue(context.getMetrics().getEmbeddingDurationMs() >= 0);
-        assertTrue(context.getMetrics().getPgVectorWriteDurationMs() >= 0);
         assertTrue(context.getMetrics().getElasticsearchWriteDurationMs() >= 0);
     }
 

@@ -22,8 +22,6 @@ import dev.langchain4j.data.document.parser.TextDocumentParser;
 import dev.langchain4j.data.document.parser.apache.pdfbox.ApachePdfBoxDocumentParser;
 import dev.langchain4j.data.document.parser.apache.poi.ApachePoiDocumentParser;
 import dev.langchain4j.data.document.parser.apache.tika.ApacheTikaDocumentParser;
-import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder;
-import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -34,9 +32,6 @@ import java.util.Optional;
 @Slf4j
 @Component
 public class EmbeddingStoreIngestorUtils {
-
-    @Resource
-    private PgVectorEmbeddingStore embeddingStore;
 
     @Resource
     private FileProperties fileProperties;
@@ -128,8 +123,8 @@ public class EmbeddingStoreIngestorUtils {
             context.getMetrics().recordIngestionDuration(System.nanoTime() - ingestionStartedAt);
             log.info("文档入库指标: jobId={}, documentId={}, title={}, ingestVersion={}, success={}, "
                             + "ingestionDurationMs={}, parsingDurationMs={}, preprocessingDurationMs={}, "
-                            + "embeddingDurationMs={}, embeddingBatchCount={}, pgVectorWriteDurationMs={}, "
-                            + "pgVectorWriteBatchCount={}, elasticsearchWriteDurationMs={}, "
+                            + "embeddingDurationMs={}, embeddingBatchCount={}, "
+                            + "elasticsearchWriteDurationMs={}, "
                             + "elasticsearchWriteBatchCount={}, chunkCount={}",
                     job == null ? null : job.getId(),
                     sourceDocument.getId(),
@@ -141,8 +136,6 @@ public class EmbeddingStoreIngestorUtils {
                     context.getMetrics().getPreprocessingDurationMs(),
                     context.getMetrics().getEmbeddingDurationMs(),
                     context.getMetrics().getEmbeddingBatchCount(),
-                    context.getMetrics().getPgVectorWriteDurationMs(),
-                    context.getMetrics().getPgVectorWriteBatchCount(),
                     context.getMetrics().getElasticsearchWriteDurationMs(),
                     context.getMetrics().getElasticsearchWriteBatchCount(),
                     context.getMetrics().getChunkCount());
@@ -169,7 +162,6 @@ public class EmbeddingStoreIngestorUtils {
         if (documentId == null) {
             return;
         }
-        embeddingStore.removeAll(MetadataFilterBuilder.metadataKey("source_doc_id").isEqualTo(documentId.toString()));
         elasticsearchChunkIndexService.deleteBySourceDocumentId(documentId);
     }
 
@@ -177,7 +169,6 @@ public class EmbeddingStoreIngestorUtils {
         if (ingestVersion == null || ingestVersion.isBlank()) {
             return;
         }
-        embeddingStore.removeAll(MetadataFilterBuilder.metadataKey("ingest_version").isEqualTo(ingestVersion));
         elasticsearchChunkIndexService.deleteByIngestVersion(ingestVersion);
     }
 

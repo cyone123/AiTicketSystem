@@ -22,7 +22,7 @@ class MatrixTests(unittest.TestCase):
         second = load_matrix(DEFAULT_MATRIX)
         self.assertEqual([group.to_dict() for group in first.groups], [group.to_dict() for group in second.groups])
         ids = {group.id for group in first.groups}
-        for required in ("A0", "A4", "W8", "C8", "F4", "EB60", "VB220", "E200", "R2", "Q16", "P16"):
+        for required in ("A0", "A4", "W8", "C8", "F4", "EB60", "E200", "R2", "Q16"):
             self.assertIn(required, ids)
         self.assertEqual(first.group("A4").environment["RAG_INGESTION_WORKER_COUNT"], "4")
         self.assertNotIn("DOCUMENT_CONCURRENCY", " ".join(first.group("A4").environment))

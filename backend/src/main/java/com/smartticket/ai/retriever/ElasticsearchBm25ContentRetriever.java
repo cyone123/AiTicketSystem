@@ -41,7 +41,8 @@ public class ElasticsearchBm25ContentRetriever implements ContentRetriever {
                     .map(this::toContent)
                     .toList();
         } catch (Exception e) {
-            if (properties.getElasticsearchFailureMode() == HybridRetrievalProperties.FailureMode.DEGRADE) {
+            if (properties.getStrategy().usesVector()
+                    && properties.getElasticsearchFailureMode() == HybridRetrievalProperties.FailureMode.DEGRADE) {
                 log.warn("BM25 retriever failed, degrading to vector-only retrieval: {}", e.toString());
                 return List.of();
             }

@@ -6,8 +6,6 @@ defaults:
   role: smoke
   embedding_queue_capacity: 8
   elasticsearch_bulk_batch_size: 25
-  pgvector_pool_size: 8
-  elasticsearch_enabled: false
   warmup_rounds: 1
   measured_rounds: 1
   embedding_delay_ms: 25
@@ -18,10 +16,9 @@ groups:
     embedding_concurrency: 1
     embedding_max_in_flight_per_document: 1
     embedding_batch_size: 8
-    vector_write_batch_size: 8
+    elasticsearch_bulk_batch_size: 8
   - id: A4
     worker_count: 4
     embedding_concurrency: 4
     embedding_max_in_flight_per_document: 2
     embedding_batch_size: 30
-    vector_write_batch_size: 110

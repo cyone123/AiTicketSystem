@@ -20,30 +20,30 @@ _GROUP_FIELDS = {
     "id", "priority", "corpus", "model_mode", "role", "worker_count",
     "embedding_concurrency", "embedding_queue_capacity",
     "embedding_max_in_flight_per_document", "embedding_batch_size",
-    "vector_write_batch_size", "elasticsearch_bulk_batch_size",
-    "pgvector_pool_size", "elasticsearch_enabled", "warmup_rounds",
+    "elasticsearch_bulk_batch_size",
+    "warmup_rounds",
     "measured_rounds", "embedding_delay_ms", "provider", "model", "tags",
 }
 _REQUIRED = _GROUP_FIELDS - {"provider", "model", "tags"}
 _POSITIVE = {
     "worker_count", "embedding_concurrency", "embedding_queue_capacity",
     "embedding_max_in_flight_per_document", "embedding_batch_size",
-    "vector_write_batch_size", "elasticsearch_bulk_batch_size",
-    "pgvector_pool_size", "measured_rounds",
+    "elasticsearch_bulk_batch_size",
+    "measured_rounds",
 }
 _NONNEGATIVE = {"warmup_rounds", "embedding_delay_ms"}
 _ALIASES = {
     "W": "worker_count", "C": "embedding_concurrency",
     "Q": "embedding_queue_capacity", "F": "embedding_max_in_flight_per_document",
-    "EB": "embedding_batch_size", "VB": "vector_write_batch_size",
-    "ESB": "elasticsearch_bulk_batch_size", "P": "pgvector_pool_size",
+    "EB": "embedding_batch_size",
+    "ESB": "elasticsearch_bulk_batch_size",
 }
 _RANGES = {
     "worker_count": (1, 64), "embedding_concurrency": (1, 64),
     "embedding_queue_capacity": (1, 10_000),
     "embedding_max_in_flight_per_document": (1, 64),
-    "embedding_batch_size": (1, 1_000), "vector_write_batch_size": (1, 5_000),
-    "elasticsearch_bulk_batch_size": (1, 5_000), "pgvector_pool_size": (1, 128),
+    "embedding_batch_size": (1, 1_000),
+    "elasticsearch_bulk_batch_size": (1, 5_000),
     "measured_rounds": (1, 100), "warmup_rounds": (0, 10),
     "embedding_delay_ms": (0, 600_000),
 }
@@ -106,8 +106,6 @@ def _build_group(raw: Mapping[str, Any], defaults: Mapping[str, Any], index: int
     for field in _POSITIVE | _NONNEGATIVE:
         minimum, maximum = _RANGES[field]
         merged[field] = _integer(group_id, field, merged[field], minimum, maximum)
-    if not isinstance(merged["elasticsearch_enabled"], bool):
-        raise MatrixError(f"group {group_id}.elasticsearch_enabled must be boolean")
     if not isinstance(merged["id"], str) or not merged["id"].strip():
         raise MatrixError(f"groups[{index}].id must be a non-empty string")
     if merged["model_mode"] not in {"mock", "real"}:
@@ -123,8 +121,6 @@ def _build_group(raw: Mapping[str, Any], defaults: Mapping[str, Any], index: int
         raise MatrixError(f"group {group_id}: real mode requires provider and model metadata")
     if merged["model_mode"] == "mock" and (provider or model):
         raise MatrixError(f"group {group_id}: mock mode must not declare real provider/model metadata")
-    if not merged["elasticsearch_enabled"] and "elasticsearch" in role.lower() and group_id != "E0":
-        raise MatrixError(f"group {group_id}: Elasticsearch role requires elasticsearch_enabled=true")
     tags = merged.get("tags") or []
     if not isinstance(tags, list) or not all(isinstance(item, str) for item in tags):
         raise MatrixError(f"group {group_id}.tags must be a string list")
@@ -136,10 +132,7 @@ def _build_group(raw: Mapping[str, Any], defaults: Mapping[str, Any], index: int
         embedding_queue_capacity=merged["embedding_queue_capacity"],
         embedding_max_in_flight_per_document=merged["embedding_max_in_flight_per_document"],
         embedding_batch_size=merged["embedding_batch_size"],
-        vector_write_batch_size=merged["vector_write_batch_size"],
         elasticsearch_bulk_batch_size=merged["elasticsearch_bulk_batch_size"],
-        pgvector_pool_size=merged["pgvector_pool_size"],
-        elasticsearch_enabled=merged["elasticsearch_enabled"],
         warmup_rounds=merged["warmup_rounds"], measured_rounds=merged["measured_rounds"],
         embedding_delay_ms=merged["embedding_delay_ms"], provider=provider, model=model,
         tags=tuple(tags),

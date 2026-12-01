@@ -7,7 +7,7 @@ AiTicketSystem 面向企业内部服务、校园服务台、IT 支持、知识�
 ## ✨ 项目亮点
 
 - **完整业务闭环**：AI 问答无法解决时进入工单流程，兼顾自动化与人工服务。
-- **混合 RAG 检索**：PgVector 向量检索 + Elasticsearch BM25 关键词检索 + RRF 融合排序。
+- **混合 RAG 检索**：Elasticsearch kNN 向量检索 + BM25 关键词检索 + RRF 融合排序。
 - **流式 AI 体验**：后端基于 Reactor 输出 `Flux<String>`，前端使用 `ReadableStream` 实时渲染。
 - **多模型热加载**：支持 OpenAI-compatible 模型配置化接入，无需重启即可启停或新增模型。
 - **可靠性设计**：按模型维度进行重试、熔断和默认模型降级，避免单个模型故障拖垮整体服务。
@@ -27,16 +27,16 @@ AiTicketSystem 面向企业内部服务、校园服务台、IT 支持、知识�
 
 - 支持上传 PDF、Word、TXT、Markdown 等文档。
 - 文档入库流程包含文本清洗、按文件类型选择切片策略、中文优先级分隔符切分、chunk 去重、质量过滤和元数据保留。
-- 文档 chunk 同步写入 PgVector 与 Elasticsearch，为混合检索提供基础。
+- 文档 chunk 的文本、向量和元数据通过 Bulk 写入 Elasticsearch，索引刷新后发布文档版本。
 - 上传文件由 MinIO 管理。
 
 ### 混合检索链路
 
-- PgVector 用于语义向量召回。
+- Elasticsearch kNN 用于语义向量召回。
 - Elasticsearch BM25 用于关键词精确召回。
 - RRF 将多路召回结果融合为统一候选集。
 - 可选 Cohere ReRanker 对候选 chunk 进行重排序。
-- 支持 Elasticsearch 或 ReRanker 失败时降级，保障主问答链路可用。
+- BM25 查询单独失败时，混合模式可继续使用向量召回。Elasticsearch 整体不可用时，两路知识库检索都会受影响。
 
 ### 工单状态机
 
@@ -94,9 +94,10 @@ flowchart LR
     ModelFactory --> LLM["OpenAI-compatible LLM"]
 
     Chat --> RAG["Retrieval Augmentor"]
-    RAG --> Vector["PgVector 向量检索"]
+    RAG --> Vector["Elasticsearch kNN"]
     RAG --> BM25["Elasticsearch BM25"]
-    RAG --> RRF["RRF 融合 / ReRanker"]
+    Vector --> RRF["RRF 融合 / ReRanker"]
+    BM25 --> RRF
 
     Backend --> MinIO["MinIO 文档存储"]
     Backend --> MySQL["MySQL 业务数据"]
@@ -116,8 +117,7 @@ flowchart LR
 - MyBatis-Plus
 - MySQL
 - Redis
-- PgVector
-- Elasticsearch
+- Elasticsearch 9.4.2
 - MinIO
 - Resilience4j
 - JWT
@@ -183,9 +183,8 @@ AiTicketSystem/
 - Python 3.10+
 - MySQL 8.x
 - Redis
-- PostgreSQL + PgVector 扩展
 - MinIO
-- Elasticsearch 8.x，非必需，但推荐用于混合检索
+- Elasticsearch 9.4.2
 
 ### 2. 克隆项目
 
@@ -204,10 +203,9 @@ cp backend/src/main/resources/application.yaml.example backend/src/main/resource
 
 - MySQL 连接信息
 - Redis 连接信息
-- PgVector 连接信息与向量维度
 - MinIO 文档存储配置
 - 默认大模型 API Key、Base URL 与模型名
-- Elasticsearch 配置，启用 BM25 时需要
+- Elasticsearch 地址、索引、分词器和向量维度，见 [混合检索部署说明](docs/rag-hybrid-retrieval-deployment.md)
 - Cohere ReRanker 配置，启用重排序时需要
 - RAG 评估 Worker Token
 
@@ -357,7 +355,7 @@ python -m rag_eval_worker.report --baseline baseline.json --candidate candidate.
 
 - 本地知识库问答使用 `retrievalAugmentor`。
 - 联网搜索问答使用 `webSearchRetrievalAugmentor`。
-- Elasticsearch 关闭或异常时，BM25 返回空结果，系统可继续使用向量检索。
+- 知识库检索默认使用 `HYBRID_RRF`。可通过 `rag.hybrid.strategy` 单独运行向量检索或 BM25。
 - ReRanker 开启但调用失败时，可根据配置降级为 RRF 融合结果。
 
 ### 工单状态机约束
@@ -374,7 +372,7 @@ python -m rag_eval_worker.report --baseline baseline.json --candidate candidate.
 
 - 工单状态机流转
 - RRF 融合排序
-- Elasticsearch BM25 检索与 chunk 映射
+- Elasticsearch kNN、BM25、Bulk 写入和 chunk 映射
 - 文档预处理、切片、元数据和去重
 - RAG Trace 收集
 - RAG 评估参数校验

@@ -39,6 +39,7 @@ public interface DocumentIngestJobMapper extends BaseMapper<DocumentIngestJob> {
                                                 @Param("retryLimit") Integer retryLimit,
                                                 @Param("limit") Integer limit);
 
+    // A reclaimed attempt writes a different set of chunk IDs from the previous worker.
     @Update("""
             UPDATE document_ingest_job
             SET status = 'RUNNING',
@@ -46,6 +47,7 @@ public interface DocumentIngestJobMapper extends BaseMapper<DocumentIngestJob> {
                 attempt_count = attempt_count + 1,
                 lease_owner = #{workerId},
                 lease_token = #{leaseToken},
+                ingest_version = #{leaseToken},
                 lease_until = #{leaseUntil},
                 started_at = COALESCE(started_at, #{now}),
                 update_time = #{now}

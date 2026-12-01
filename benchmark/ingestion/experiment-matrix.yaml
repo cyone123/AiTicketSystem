@@ -9,17 +9,14 @@ defaults:
   embedding_queue_capacity: 8
   embedding_max_in_flight_per_document: 2
   embedding_batch_size: 30
-  vector_write_batch_size: 110
   elasticsearch_bulk_batch_size: 100
-  pgvector_pool_size: 8
-  elasticsearch_enabled: false
   warmup_rounds: 1
   measured_rounds: 5
   embedding_delay_ms: 100
 groups:
-  - {id: A0, priority: P0, role: contribution, worker_count: 1, embedding_concurrency: 1, embedding_max_in_flight_per_document: 1, embedding_batch_size: 8, vector_write_batch_size: 8, tags: [baseline, serial]}
-  - {id: A1, priority: P0, role: contribution, worker_count: 1, embedding_concurrency: 1, embedding_max_in_flight_per_document: 1, embedding_batch_size: 30, vector_write_batch_size: 8, tags: [embedding-batch]}
-  - {id: A2, priority: P0, role: contribution, worker_count: 1, embedding_concurrency: 1, embedding_max_in_flight_per_document: 1, embedding_batch_size: 30, vector_write_batch_size: 110, tags: [vector-batch]}
+  - {id: A0, priority: P0, role: contribution, worker_count: 1, embedding_concurrency: 1, embedding_max_in_flight_per_document: 1, embedding_batch_size: 8, elasticsearch_bulk_batch_size: 8, tags: [baseline, serial]}
+  - {id: A1, priority: P0, role: contribution, worker_count: 1, embedding_concurrency: 1, embedding_max_in_flight_per_document: 1, embedding_batch_size: 30, elasticsearch_bulk_batch_size: 8, tags: [embedding-batch]}
+  - {id: A2, priority: P0, role: contribution, worker_count: 1, embedding_concurrency: 1, embedding_max_in_flight_per_document: 1, embedding_batch_size: 30, tags: [elasticsearch-bulk]}
   - {id: A3, priority: P0, role: contribution, worker_count: 1, embedding_concurrency: 4, embedding_max_in_flight_per_document: 2, tags: [bounded-concurrency]}
   - {id: A4, priority: P0, role: contribution, tags: [current-combined]}
   - {id: W1, role: worker_sweep, worker_count: 1}
@@ -39,24 +36,14 @@ groups:
   - {id: EB16, role: embedding_batch_sweep, embedding_batch_size: 16}
   - {id: EB30, role: embedding_batch_sweep, embedding_batch_size: 30}
   - {id: EB60, role: embedding_batch_sweep, embedding_batch_size: 60}
-  - {id: VB8, role: vector_batch_sweep, vector_write_batch_size: 8}
-  - {id: VB32, role: vector_batch_sweep, vector_write_batch_size: 32}
-  - {id: VB64, role: vector_batch_sweep, vector_write_batch_size: 64}
-  - {id: VB110, role: vector_batch_sweep, vector_write_batch_size: 110}
-  - {id: VB220, role: vector_batch_sweep, vector_write_batch_size: 220}
-  - {id: E0, priority: P2, role: elasticsearch_baseline, elasticsearch_enabled: false}
-  - {id: E25, priority: P2, role: elasticsearch_bulk, elasticsearch_enabled: true, elasticsearch_bulk_batch_size: 25}
-  - {id: E50, priority: P2, role: elasticsearch_bulk, elasticsearch_enabled: true, elasticsearch_bulk_batch_size: 50}
-  - {id: E100, priority: P2, role: elasticsearch_bulk, elasticsearch_enabled: true, elasticsearch_bulk_batch_size: 100}
-  - {id: E200, priority: P2, role: elasticsearch_bulk, elasticsearch_enabled: true, elasticsearch_bulk_batch_size: 200}
+  - {id: E25, priority: P2, role: elasticsearch_bulk, elasticsearch_bulk_batch_size: 25}
+  - {id: E50, priority: P2, role: elasticsearch_bulk, elasticsearch_bulk_batch_size: 50}
+  - {id: E100, priority: P2, role: elasticsearch_bulk, elasticsearch_bulk_batch_size: 100}
+  - {id: E200, priority: P2, role: elasticsearch_bulk, elasticsearch_bulk_batch_size: 200}
   - {id: Q1, priority: P2, role: queue_capacity_sweep, embedding_queue_capacity: 1}
   - {id: Q4, priority: P2, role: queue_capacity_sweep, embedding_queue_capacity: 4}
   - {id: Q8, priority: P2, role: queue_capacity_sweep, embedding_queue_capacity: 8}
   - {id: Q16, priority: P2, role: queue_capacity_sweep, embedding_queue_capacity: 16}
-  - {id: P2, priority: P2, role: pgvector_pool_sweep, pgvector_pool_size: 2}
-  - {id: P4, priority: P2, role: pgvector_pool_sweep, pgvector_pool_size: 4}
-  - {id: P8, priority: P2, role: pgvector_pool_sweep, pgvector_pool_size: 8}
-  - {id: P16, priority: P2, role: pgvector_pool_sweep, pgvector_pool_size: 16}
-  - {id: R0, priority: P2, corpus: ingest-real-8, model_mode: real, role: real_confirmation, worker_count: 1, embedding_concurrency: 1, embedding_max_in_flight_per_document: 1, embedding_batch_size: 8, vector_write_batch_size: 8, embedding_delay_ms: 0, measured_rounds: 3, provider: configured-at-run-time, model: configured-at-run-time, tags: [real-baseline]}
+  - {id: R0, priority: P2, corpus: ingest-real-8, model_mode: real, role: real_confirmation, worker_count: 1, embedding_concurrency: 1, embedding_max_in_flight_per_document: 1, embedding_batch_size: 8, elasticsearch_bulk_batch_size: 8, embedding_delay_ms: 0, measured_rounds: 3, provider: configured-at-run-time, model: configured-at-run-time, tags: [real-baseline]}
   - {id: R1, priority: P2, corpus: ingest-real-8, model_mode: real, role: real_confirmation, embedding_delay_ms: 0, measured_rounds: 3, provider: configured-at-run-time, model: configured-at-run-time, tags: [real-current]}
   - {id: R2, priority: P2, corpus: ingest-real-8, model_mode: real, role: real_confirmation, embedding_delay_ms: 0, measured_rounds: 3, provider: configured-at-run-time, model: configured-at-run-time, tags: [real-tuned, requires-override]}

@@ -63,7 +63,7 @@ Polling checks lease ownership independently of throttled progress writes. Lease
 
 PDF chunks preserve headings, reading order, one-based source pages, tables, links, code, formula text and existing image descriptions. Body text targets 800 characters with 100-character overlap within sections. Tables repeat headers and split long rows into labeled cell fragments. Code/formula bodies over 5000 characters have continuation markers. These sizes exclude heading/caption context. Pure images are retained as artifacts but are not independently embedded. Repeated text on different pages keeps its distinct source. Empty textual output fails ingestion.
 
-Structural metadata is stored in both PgVector and ES: `heading_path`, `page_start`, `page_end`, `source_block_ids`, `content_type`, `parser_version`, `asset_refs`. Unknown pages are omitted; the existing ES compatibility conversion represents absent metadata as empty strings. Frontend citations are not changed.
+Structural metadata is stored with text and embeddings in Elasticsearch: `heading_path`, `page_start`, `page_end`, `source_block_ids`, `content_type`, `parser_version`, `asset_refs`. Unknown pages are omitted; the existing ES compatibility conversion represents absent metadata as empty strings. Frontend citations are not changed.
 
 ## Artifact maintenance
 

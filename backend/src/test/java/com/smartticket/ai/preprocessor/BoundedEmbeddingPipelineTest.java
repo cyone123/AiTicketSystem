@@ -7,7 +7,6 @@ import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
-import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -114,7 +113,7 @@ class BoundedEmbeddingPipelineTest {
 
         assertEquals("embedding boom", error.getMessage());
         assertTrue(interrupted.await(5, TimeUnit.SECONDS));
-        verify(fixture.embeddingStore, never()).addAll(any(), any());
+        verify(fixture.chunkIndexService, never()).bulkIndex(any(), any(), any());
         embeddingExecutor.shutdownNow();
     }
 
@@ -122,7 +121,6 @@ class BoundedEmbeddingPipelineTest {
                                     ExecutorService embeddingExecutor,
                                     int segmentCount) {
         DocumentPreprocessingService service = spy(new DocumentPreprocessingService());
-        PgVectorEmbeddingStore embeddingStore = mock(PgVectorEmbeddingStore.class);
         ElasticsearchChunkIndexService chunkIndexService = mock(ElasticsearchChunkIndexService.class);
         SourceDocument document = new SourceDocument(
                 7L, "handbook.pdf", "stored.pdf", LocalDateTime.now(), 0
@@ -133,29 +131,27 @@ class BoundedEmbeddingPipelineTest {
         }
         doReturn(segments).when(service).preprocess(any(), any(), any());
         ReflectionTestUtils.setField(service, "embeddingModel", embeddingModel);
-        ReflectionTestUtils.setField(service, "embeddingStore", embeddingStore);
         ReflectionTestUtils.setField(service, "elasticsearchChunkIndexService", chunkIndexService);
         ReflectionTestUtils.setField(service, "embeddingExecutor", embeddingExecutor);
-        return new PipelineFixture(service, embeddingStore, document);
+        return new PipelineFixture(service, chunkIndexService, document);
     }
 
     private IngestionRunContext context(int embeddingBatchSize,
                                         int embeddingConcurrency,
                                         int maxInFlight,
-                                        int vectorBatchSize) {
+                                        int bulkBatchSize) {
         return IngestionRunContext.builder()
                 .embeddingBatchSize(embeddingBatchSize)
                 .embeddingConcurrency(embeddingConcurrency)
                 .embeddingMaxInFlightPerDocument(maxInFlight)
-                .vectorWriteBatchSize(vectorBatchSize)
-                .elasticsearchBulkBatchSize(100)
+                .elasticsearchBulkBatchSize(bulkBatchSize)
                 .maxChunkCount(100)
                 .progressReporter(IngestionProgressReporter.noop())
                 .build();
     }
 
     private record PipelineFixture(DocumentPreprocessingService service,
-                                   PgVectorEmbeddingStore embeddingStore,
+                                   ElasticsearchChunkIndexService chunkIndexService,
                                    SourceDocument document) {
     }
 }

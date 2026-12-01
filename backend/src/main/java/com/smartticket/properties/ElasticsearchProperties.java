@@ -9,15 +9,12 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "rag.elasticsearch")
 public class ElasticsearchProperties {
 
-    private Boolean enabled = false;
     private String baseUrl = "http://localhost:9200";
     private String username;
     private String password;
-    private String indexName = "smartticket-rag-chunks";
+    private String indexName = "smartticket-rag-chunks-v2";
     private Integer timeoutSeconds = 5;
     private String analyzer = "standard";
 
-    public boolean isEnabled() {
-        return Boolean.TRUE.equals(enabled);
-    }
+    private int vectorDimensions = 1024;
 }

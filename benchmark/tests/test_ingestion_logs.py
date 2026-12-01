@@ -9,7 +9,7 @@ from benchmark.ingestion.logs import (
     parse_metric_line,
 )
 
-DOCUMENT = "INFO 文档入库指标: jobId={job}, documentId={doc}, title=x.txt, ingestVersion=v{job}, success={success}, ingestionDurationMs=1000, parsingDurationMs=10, preprocessingDurationMs=20, embeddingDurationMs=400, embeddingBatchCount=2, pgVectorWriteDurationMs=100, pgVectorWriteBatchCount=1, elasticsearchWriteDurationMs=0, elasticsearchWriteBatchCount=0, chunkCount=50"
+DOCUMENT = "INFO 文档入库指标: jobId={job}, documentId={doc}, title=x.txt, ingestVersion=v{job}, success={success}, ingestionDurationMs=1000, parsingDurationMs=10, preprocessingDurationMs=20, embeddingDurationMs=400, embeddingBatchCount=2, elasticsearchWriteDurationMs=100, elasticsearchWriteBatchCount=1, chunkCount=50"
 BATCH = "INFO 文档批量索引指标: batchId=b1, settled=true, requestedCount=2, submittedCount=2, rejectedCount=0, successCount=2, failedCount=0, unresolvedCount=0, totalDurationMs=1100, averageDocumentDurationMs=900, maxDocumentDurationMs=1000, slowestDocumentId=10, averageQueueWaitMs=20, totalAttemptCount=2"
 
 

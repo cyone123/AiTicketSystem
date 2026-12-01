@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 /**
- * benchmark profile 只替换模型调用，MySQL/Redis/PgVector/ES 仍走独立测试资源，
+ * benchmark profile 只替换模型调用，MySQL/Redis/ES 仍走独立测试资源，
  * 因此压测测到的是应用自身链路而非第三方模型网络波动。
  */
 @Configuration

@@ -11,10 +11,8 @@ public class IngestionMetrics {
     private long parsingDurationMs;
     private long preprocessingDurationMs;
     private long embeddingDurationMs;
-    private long pgVectorWriteDurationMs;
     private long elasticsearchWriteDurationMs;
     private int embeddingBatchCount;
-    private int pgVectorWriteBatchCount;
     private int elasticsearchWriteBatchCount;
     private int chunkCount;
 
@@ -33,11 +31,6 @@ public class IngestionMetrics {
     public synchronized void recordEmbeddingBatch(long elapsedNanos) {
         embeddingBatchCount++;
         embeddingDurationMs += toMillis(elapsedNanos);
-    }
-
-    public synchronized void recordPgVectorWrite(long elapsedNanos) {
-        pgVectorWriteBatchCount++;
-        pgVectorWriteDurationMs += toMillis(elapsedNanos);
     }
 
     public synchronized void recordElasticsearchWrite(long elapsedNanos, int batchCount) {
@@ -61,20 +54,12 @@ public class IngestionMetrics {
         return embeddingDurationMs;
     }
 
-    public synchronized long getPgVectorWriteDurationMs() {
-        return pgVectorWriteDurationMs;
-    }
-
     public synchronized long getElasticsearchWriteDurationMs() {
         return elasticsearchWriteDurationMs;
     }
 
     public synchronized int getEmbeddingBatchCount() {
         return embeddingBatchCount;
-    }
-
-    public synchronized int getPgVectorWriteBatchCount() {
-        return pgVectorWriteBatchCount;
     }
 
     public synchronized int getElasticsearchWriteBatchCount() {

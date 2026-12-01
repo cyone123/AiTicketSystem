@@ -227,6 +227,7 @@ public class DocumentIngestJobService {
         }
         job.setLeaseOwner(workerId);
         job.setLeaseToken(leaseToken);
+        job.setIngestVersion(leaseToken);
 
         LeaseGuard leaseGuard = startHeartbeat(job);
         SourceDocument document = sourceDocumentMapper.selectById(job.getDocumentId());

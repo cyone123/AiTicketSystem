@@ -13,8 +13,7 @@
 - 默认流式 Chat、QueryRouter/查询压缩 Chat、Embedding 均使用本地 Mock，不访问第三方模型 API。
 - MySQL 默认使用 `ai_ticket_benchmark` 数据库。
 - Redis 默认使用 DB 15。
-- PgVector 默认写入 `handbook_benchmark` 表。
-- Elasticsearch 默认关闭；启用时使用 `smartticket-rag-chunks-benchmark` 索引。
+- Elasticsearch 默认使用独立索引 `smartticket-rag-chunks-v2-benchmark`，同时存储文本与向量。
 - 检索策略默认 `VECTOR_ONLY`，必须显式设置环境变量才能切换实验组。
 
 这些资源名称仍可通过环境变量覆盖，但不得指向生产库或生产索引。
@@ -57,7 +56,7 @@ $env:BENCHMARK_REDIS_DATABASE = "15"
 | `BENCHMARK_FAULT_MODEL_HANG` | false | `fault-injection` 不回调，用于验证调用超时 |
 | `BENCHMARK_MODEL_STREAM_IDLE_TIMEOUT_MS` | 3000 | 首 token 前及相邻流分片之间的空闲超时；首 token 后超时禁止重试/降级 |
 | `BENCHMARK_EMBEDDING_DELAY_MS` | 25 | 每批 embedding 固定等待时间 |
-| `BENCHMARK_EMBEDDING_DIMENSION` | 1024 | Mock 向量维度，须与 PgVector 表一致 |
+| `BENCHMARK_EMBEDDING_DIMENSION` | 1024 | Mock 向量维度，同时用于创建 Elasticsearch 向量字段 |
 | `BENCHMARK_SEED` | 20260728 | 确定性失败采样和向量生成种子 |
 | `BENCHMARK_RETRIEVAL_STRATEGY` | VECTOR_ONLY | 检索实验组 |
 | `BENCHMARK_ROUTE_ANSWER` | LOCAL_KB | Router 固定输出的业务路由 |
@@ -255,7 +254,7 @@ python -m benchmark.ingestion corpus verify benchmark/ingestion/corpus/ingest-me
 
 ### 9.2 校验实验矩阵
 
-版本化矩阵包含 P0 的 A0–A4、P1 的 W/C/F 与 EB/VB，以及 P2 的 Elasticsearch、Q/P 和
+版本化矩阵包含 P0 的 A0–A4、P1 的 W/C/F 与 EB，以及 P2 的 Elasticsearch Bulk、Q 和
 R0/R1/R2。以下命令在启动后端或写数据前完成默认值解析、未知字段、重复 ID、正整数范围、
 Mock/真实模式与废弃 `document-concurrency` 校验：
 
@@ -264,12 +263,12 @@ python -m benchmark.ingestion matrix --group A4
 python -m benchmark.ingestion matrix --group A4 --environment
 ```
 
-Executor、连接池和模型模式均为启动期配置，每个组都必须由生命周期脚本启动新的后端实例。
-禁止在一个已启动实例上假设 W/C/Q/P 已热更新。
+Executor 和模型模式均为启动期配置，每个组都必须由生命周期脚本启动新的后端实例。
+禁止在一个已启动实例上假设 W/C/Q 已热更新。
 
 ### 9.3 运行一个组
 
-先准备隔离 MySQL、Redis DB、PgVector 表和可选 ES 索引，应用项目 SQL，并设置 benchmark-only
+先准备隔离的 MySQL、Redis DB 和 Elasticsearch 索引，应用项目 SQL，并设置 benchmark-only
 凭据。生命周期脚本校验矩阵、启动隐藏的 Maven/Java 进程、验证监听进程确实是本次 launcher 的
 后代、等待就绪、运行 warm-up/measured rounds，最后只终止本次记录的 PID：
 
@@ -285,7 +284,7 @@ Executor、连接池和模型模式均为启动期配置，每个组都必须由
 继续轮询。只有显式传 `-Rerun` 才创建 `-rerun-N` 目录，旧证据不会被覆盖或静默合并。
 
 R0/R1/R2 还要求显式设置真实 provider/model/API key/base URL、关闭 `BENCHMARK_MOCK_ENABLED`，并用单独矩阵副本把
-R2 的 W/C/F/EB/VB 更新为 Mock 实验选出的 tuned 值。没有明确配额与模型元数据时 runner 会拒绝
+R2 的 W/C/F/EB/ESB 更新为 Mock 实验选出的 tuned 值。没有明确配额与模型元数据时 runner 会拒绝
 真实供应商实验。
 
 ### 9.4 每轮工件
@@ -310,9 +309,7 @@ Mock/真实模式；`batch-result.json` 在提交成功后立即原子落盘。�
 映射内的记录，并交叉核对 runner、durable job 与后端批次摘要。吞吐分母永远是提交到最后终态的
 墙钟时间；累计 `embeddingDurationMs` 只作辅助工作量指标。
 
-`correctness.json` 是性能纳入门禁：任务数、终态、attempt、ready version、PgVector 行数/版本/
-chunk identity，以及 ES 开启时的向量/ES 对等性必须全部通过。失败轮保留所有原始工件，但不会进入
-统计。
+`correctness.json` 校验任务数、终态、重试次数、发布版本，以及 Elasticsearch 中 chunk 的数量、版本、唯一性和向量字段。只有通过校验的轮次进入性能统计。
 
 ### 9.5 安全清理
 
@@ -328,7 +325,7 @@ python -m benchmark.ingestion cleanup `
 # 确认 dry-run 的精确 ID 后才可增加 --execute；删除结果目录还需 --delete-results。
 ```
 
-删除整个专用 PgVector 表/ES 索引还必须同时提供
+删除整个专用 Elasticsearch 索引还必须同时提供
 `--drop-dedicated --drop-acknowledgment DROP_DEDICATED_BENCHMARK_RESOURCES`。报告命令从不隐式调用清理。
 
 ### 9.6 统计与报告

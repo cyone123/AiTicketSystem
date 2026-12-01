@@ -20,7 +20,7 @@ RagEvaluationController (/rag-evaluation/**, admin JWT / X-RAG-EVAL-WORKER-TOKEN
     ▼                                             │
 MainAiServiceImpl.evaluateStructured()            │ 计算确定性指标(metrics.py)
   复用生产 RetrievalAugmentor：                    │ + RAGAS judge 指标(ragas_metrics.py)
-  QueryRouter → 向量(PgVector)+BM25(ES)           │
+  QueryRouter → Elasticsearch kNN + BM25           │
   → RRF 融合 → Cohere 重排 → 注入 → LLM 生成       │ POST /worker/results 逐条回写
   全程 RagTraceCollector 记录 trace               │ PUT /worker/runs/{id}/complete|fail
 ```

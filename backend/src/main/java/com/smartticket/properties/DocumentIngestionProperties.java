@@ -21,7 +21,6 @@ public class DocumentIngestionProperties {
     private Integer embeddingQueueCapacity = 8;
     private Integer embeddingMaxInFlightPerDocument = 2;
     private Integer embeddingBatchSize = 8;
-    private Integer vectorWriteBatchSize = 8;
     private Integer elasticsearchBulkBatchSize = 100;
     private Integer maxChunkCount = 5000;
     private Integer batchMetricsPollDelayMs = 5000;

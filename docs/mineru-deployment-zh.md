@@ -2,7 +2,7 @@
 
 支持选择**自部署 MinerU 4.1 Tasks API** 或 **MinerU 官方在线精准解析 API v4**；PDF 使用所选服务，其他格式沿用原有解析器。
 
-以下文件路径和命令均以项目根目录为起点。原有 MySQL、Redis、PgVector、Elasticsearch 和模型服务应已正常运行。
+以下文件路径和命令均以项目根目录为起点。原有 MySQL、Redis、Elasticsearch 和模型服务应已正常运行。
 
 ## 1. 更新数据库和 ES
 

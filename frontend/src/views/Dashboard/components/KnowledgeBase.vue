@@ -505,7 +505,7 @@ const formatProgress = row => row.ingestProgressTotal
   : formatPhase(row.ingestPhase)
 const formatPhase = phase => ({
   SUBMITTED: '已提交', PARSING: '解析', PREPROCESSING: '预处理', EMBEDDING: '向量化',
-  VECTOR_INDEXING: '写入向量库', BM25_INDEXING: '写入全文索引', PUBLISHING: '发布',
+  INDEXING: '写入知识库索引', PUBLISHING: '发布',
   CLEANUP: '清理旧版本', SUCCEEDED: '完成', FAILED: '失败'
 })[phase] || '处理中'
 

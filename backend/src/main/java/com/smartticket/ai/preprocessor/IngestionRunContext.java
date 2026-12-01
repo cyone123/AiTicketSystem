@@ -13,7 +13,6 @@ public class IngestionRunContext {
     private Integer embeddingBatchSize;
     private Integer embeddingConcurrency;
     private Integer embeddingMaxInFlightPerDocument;
-    private Integer vectorWriteBatchSize;
     private Integer elasticsearchBulkBatchSize;
     private Integer maxChunkCount;
     private IngestionProgressReporter progressReporter;
@@ -35,7 +34,6 @@ public class IngestionRunContext {
                 .embeddingBatchSize(properties.getEmbeddingBatchSize())
                 .embeddingConcurrency(properties.getEmbeddingConcurrency())
                 .embeddingMaxInFlightPerDocument(properties.getEmbeddingMaxInFlightPerDocument())
-                .vectorWriteBatchSize(properties.getVectorWriteBatchSize())
                 .elasticsearchBulkBatchSize(properties.getElasticsearchBulkBatchSize())
                 .maxChunkCount(properties.getMaxChunkCount())
                 .progressReporter(progressReporter == null ? IngestionProgressReporter.noop() : progressReporter)

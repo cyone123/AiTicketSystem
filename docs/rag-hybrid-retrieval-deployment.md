@@ -1,34 +1,21 @@
-# Hybrid RAG Retrieval Deployment
+# Elasticsearch 混合检索部署
 
-## Enable Elasticsearch BM25 Retrieval
+AiTicketSystem 在 Elasticsearch 9.4.2 中用同一个索引存储 chunk 文本、向量和元数据。BM25 和 kNN 结果由应用层 RRF 融合，MySQL 管理文档的发布版本。
 
-1. Start an Elasticsearch-compatible service reachable by the backend.
-2. Configure `rag.elasticsearch` in `backend/src/main/resources/application.yaml` or external environment-specific configuration:
-   - `enabled: true`
-   - `base-url`
-   - `username` and `password` when authentication is enabled
-   - `index-name`
-   - `analyzer`, using a Chinese analyzer such as `ik_max_word` only when that plugin is installed
-3. Start the backend. The application creates the configured chunk index on first ingestion or search when it does not already exist.
-4. Re-ingest existing ready source documents through the document ingestion endpoint so each chunk is written to both PgVector and Elasticsearch.
-5. Check logs for route decisions, vector/BM25 hit counts, fused candidate counts, and selected chunk ids.
+1. 启动 Elasticsearch，在 `rag.elasticsearch` 下配置 `base-url`。启用认证时设置 `username` 和 `password`。
+2. 使用新索引名，默认为 `smartticket-rag-chunks-v2`。向量维度 `vector-dimensions` 默认为 1024，必须与实际 embedding 输出一致。使用 `smartcn` 时，ES 节点需安装同版本的 `analysis-smartcn` 插件。
+3. 启动后端。首次入库或搜索时，应用会创建缺失的索引，映射包含 BM25 文本字段和采用余弦相似度的 HNSW 向量字段。已有开发测试文档如需搜索，可在管理端重新入库。
+4. 观察一个入库任务完成，验证对应知识库的关键词召回、语义召回和引用。应用检查 Bulk 明细并刷新索引，然后才发布 MySQL 中的 `ready_ingest_version`。
 
-## Enable Reranking
+## 检索策略
 
-1. Configure `rag.reranker.enabled: true`.
-2. Set `rag.reranker.provider: cohere`.
-3. Provide `rag.reranker.api-key` through an environment variable or external configuration.
-4. Set `rag.hybrid.fusion-candidate-max-results` for the RRF candidate pool (default `12`) and
-   `rag.hybrid.final-max-results` for the final injected context (default `5`). The candidate pool
-   must be greater than or equal to the final result limit.
-5. Tune the candidate pool, final result limit, and `rag.reranker.min-score` after observing retrieval quality and latency.
+- `rag.hybrid.strategy=HYBRID_RRF` 默认启用两路召回和 RRF。
+- `VECTOR_ONLY` 和 `BM25_ONLY` 可用于单路评估，两种策略都读取 Elasticsearch。
+- `HYBRID_RERANK` 需要配置 `rag.reranker.enabled=true`、Cohere provider 和 API key。重排候选数由 `rag.hybrid.fusion-candidate-max-results` 控制，须大于等于 `rag.hybrid.final-max-results`。配置为 `DEGRADE` 时，重排失败后使用 RRF 结果。
 
-The reranker only receives the RRF candidate pool. If reranking is disabled or fails in `DEGRADE`
-mode, the first `final-max-results` RRF candidates are injected directly.
+本地已安装 `analysis-smartcn` 的 ES 实例可用于运行真实索引测试。测试创建并清理独立命名的索引。
 
-## Rollback
-
-1. Set `rag.reranker.enabled: false` to disable external reranking while keeping RRF fusion.
-2. Set `rag.elasticsearch.enabled: false` to return local RAG to vector-only behavior.
-3. Leave PgVector data untouched.
-4. Keep or delete the Elasticsearch index depending on whether a later retry is planned.
+```powershell
+$env:AITICKET_ES_SMOKE_URL = 'http://localhost:9200'
+mvn test -Dtest=ElasticsearchChunkIndexServiceTest
+```

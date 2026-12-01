@@ -1,7 +1,7 @@
 -- Multi knowledge-base migration.
 -- This migration intentionally does not backfill legacy documents or chunks.
 -- Before applying it, remove existing source_document/document_ingest_job rows,
--- clear the configured PgVector table, and recreate the Elasticsearch chunk index.
+-- recreate the configured Elasticsearch chunk index.
 
 CREATE TABLE IF NOT EXISTS knowledge_base (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,

@@ -72,7 +72,7 @@ def _candidate(summary: Mapping[str, Any]) -> tuple[str | None, list[str]]:
     rss = a4.get("resources", {}).get("rssPeakBytes")
     rss_text = f"{rss / 1048576:.1f} MiB" if rss else "N/A"
     wording = (
-        f"在 {corpus_facts} 可复现基准集（{mode}）上，通过有界并发 Embedding 与 PgVector 批量写，"
+        f"在 {corpus_facts} 可复现基准集（{mode}）上，通过有界并发 Embedding 与 Elasticsearch Bulk 写入，"
         f"将批量索引墙钟中位数从 {duration0/1000:.2f}s 降至 {duration4/1000:.2f}s "
         f"（下降 {comparison['durationReduction']:.1%}），吞吐由 {throughput0:.2f} 提升至 "
         f"{throughput4:.2f} chunks/s；在 ready-version 正确性门禁下成功率 100%，峰值 RSS {rss_text}。"
@@ -98,17 +98,16 @@ def render_markdown(summary: Mapping[str, Any]) -> str:
     if not summary.get("groups"):
         lines.append("| N/A | N/A | 0 | N/A | N/A | N/A | N/A | N/A | N/A | 尚无正式验证工件 |")
     lines.extend(["", "## 配置、语料与模型事实", "",
-                  "| 组 | 优先级 | 语料 | 模式 | W | C | Q | F | EB | VB | ES | ESB | P |",
-                  "|---|---|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|"])
+                  "| 组 | 优先级 | 语料 | 模式 | W | C | Q | F | EB | ES Bulk |",
+                  "|---|---|---|---|---:|---:|---:|---:|---:|---:|"])
     for group_id, summary_group in sorted((summary.get("groups") or {}).items()):
         group = summary_group["group"]
         lines.append(f"| {group_id} | {group['priority']} | {group['corpus']} | {group['model_mode']} | "
                      f"{group['worker_count']} | {group['embedding_concurrency']} | {group['embedding_queue_capacity']} | "
                      f"{group['embedding_max_in_flight_per_document']} | {group['embedding_batch_size']} | "
-                     f"{group['vector_write_batch_size']} | {group['elasticsearch_enabled']} | "
-                     f"{group['elasticsearch_bulk_batch_size']} | {group['pgvector_pool_size']} |")
+                     f"{group['elasticsearch_bulk_batch_size']} |")
     if not summary.get("groups"):
-        lines.append("| N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |")
+        lines.append("| N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |")
     lines.extend(["", "## A0–A4 顺序贡献", "",
                   "相邻差值均为受引入顺序影响的“顺序边际贡献”；A0→A4 才是组合改进，不代表独立因果占比。", "",
                   "| 比较 | 口径 | Speedup | 耗时下降 | 吞吐提升 | 并行效率 |",

@@ -15,7 +15,6 @@ _PAIR = re.compile(r"(?P<key>[A-Za-z][A-Za-z0-9]*)=(?P<value>.*?)(?=, [A-Za-z][A
 _INT_FIELDS = {
     "jobId", "documentId", "ingestionDurationMs", "parsingDurationMs",
     "preprocessingDurationMs", "embeddingDurationMs", "embeddingBatchCount",
-    "pgVectorWriteDurationMs", "pgVectorWriteBatchCount",
     "elasticsearchWriteDurationMs", "elasticsearchWriteBatchCount", "chunkCount",
     "requestedCount", "submittedCount", "rejectedCount", "successCount", "failedCount",
     "unresolvedCount", "totalDurationMs", "averageDocumentDurationMs",
@@ -24,7 +23,7 @@ _INT_FIELDS = {
 _BOOL_FIELDS = {"success", "settled"}
 DOCUMENT_REQUIRED = {
     "jobId", "documentId", "ingestVersion", "success", "ingestionDurationMs",
-    "embeddingBatchCount", "pgVectorWriteBatchCount", "elasticsearchWriteBatchCount", "chunkCount",
+    "embeddingBatchCount", "elasticsearchWriteBatchCount", "chunkCount",
 }
 BATCH_REQUIRED = {
     "batchId", "settled", "requestedCount", "submittedCount", "successCount", "failedCount",

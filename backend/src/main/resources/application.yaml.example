@@ -47,20 +47,6 @@ springdoc:
   packages-to-scan: com.smartticket.controller
   paths-to-match: /api/**
 
-embedding-store:
-  host: ${PGVECTOR_HOST:localhost}
-  password: ${PGVECTOR_PASSWORD:password}
-  user: ${PGVECTOR_USER:postgres}
-  port: ${PGVECTOR_PORT:5432}
-  database: ${PGVECTOR_DATABASE:postgres}
-  dimension: ${PGVECTOR_DIMENSION:1024}
-  table: ${PGVECTOR_TABLE:handbook}
-  maximum-pool-size: ${PGVECTOR_MAXIMUM_POOL_SIZE:8}
-  minimum-idle: ${PGVECTOR_MINIMUM_IDLE:1}
-  connection-timeout-ms: ${PGVECTOR_CONNECTION_TIMEOUT_MS:10000}
-  idle-timeout-ms: ${PGVECTOR_IDLE_TIMEOUT_MS:600000}
-  max-lifetime-ms: ${PGVECTOR_MAX_LIFETIME_MS:1800000}
-
 rag:
   ingestion:
     worker-count: ${RAG_INGESTION_WORKER_COUNT:4}
@@ -75,19 +61,18 @@ rag:
     embedding-queue-capacity: ${RAG_INGESTION_EMBEDDING_QUEUE_CAPACITY:8}
     embedding-max-in-flight-per-document: ${RAG_INGESTION_EMBEDDING_MAX_IN_FLIGHT_PER_DOCUMENT:2}
     embedding-batch-size: ${RAG_INGESTION_EMBEDDING_BATCH_SIZE:55}
-    vector-write-batch-size: ${RAG_INGESTION_VECTOR_WRITE_BATCH_SIZE:55}
-    elasticsearch-bulk-batch-size: ${RAG_INGESTION_ELASTICSEARCH_BATCH_SIZE:100}
+    elasticsearch-bulk-batch-size: ${RAG_INGESTION_ELASTICSEARCH_BULK_BATCH_SIZE:100}
     max-chunk-count: ${RAG_INGESTION_MAX_CHUNK_COUNT:5000}
   elasticsearch:
-    enabled: ${RAG_ELASTICSEARCH_ENABLED:false}
     base-url: ${RAG_ELASTICSEARCH_BASE_URL:http://localhost:9200}
     username: ${RAG_ELASTICSEARCH_USERNAME:}
     password: ${RAG_ELASTICSEARCH_PASSWORD:}
-    index-name: ${RAG_ELASTICSEARCH_INDEX:smartticket-rag-chunks}
+    vector-dimensions: ${RAG_ELASTICSEARCH_VECTOR_DIMENSIONS:1024}
+    index-name: ${RAG_ELASTICSEARCH_INDEX:smartticket-rag-chunks-v2}
     timeout-seconds: 5
     analyzer: standard
   hybrid:
-    strategy: ${RAG_RETRIEVAL_STRATEGY:VECTOR_ONLY}
+    strategy: ${RAG_RETRIEVAL_STRATEGY:HYBRID_RRF}
     vector-max-results: 8
     vector-min-score: 0.0
     bm25-max-results: 8

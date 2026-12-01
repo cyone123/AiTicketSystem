@@ -134,7 +134,7 @@ function Start-Backend([string]$Strategy, [bool]$Rerank, [string]$LogDirectory, 
     $null = New-Item -ItemType Directory -Force -Path $LogDirectory
     $stdout = Join-Path $LogDirectory "backend.stdout.log"
     $stderr = Join-Path $LogDirectory "backend.stderr.log"
-    $runArguments = "--server.port=$Port --rag.hybrid.strategy=$Strategy --rag.elasticsearch.enabled=true --rag.hybrid.vector-max-results=8 --rag.hybrid.bm25-max-results=8 --rag.hybrid.fusion-candidate-max-results=12 --rag.hybrid.final-max-results=5 --rag.reranker.enabled=$($Rerank.ToString().ToLowerInvariant())"
+    $runArguments = "--server.port=$Port --rag.hybrid.strategy=$Strategy --rag.hybrid.vector-max-results=8 --rag.hybrid.bm25-max-results=8 --rag.hybrid.fusion-candidate-max-results=12 --rag.hybrid.final-max-results=5 --rag.reranker.enabled=$($Rerank.ToString().ToLowerInvariant())"
     $args = @(
         "spring-boot:run",
         "-Dspring-boot.run.arguments=`"$runArguments`""

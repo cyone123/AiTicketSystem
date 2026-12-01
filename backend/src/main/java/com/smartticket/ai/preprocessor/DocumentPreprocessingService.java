@@ -11,7 +11,6 @@ import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.store.embedding.pgvector.PgVectorEmbeddingStore;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -39,9 +38,6 @@ public class DocumentPreprocessingService {
 
     @Resource
     private EmbeddingModel embeddingModel;
-
-    @Resource
-    private PgVectorEmbeddingStore embeddingStore;
 
     @Resource
     private ElasticsearchChunkIndexService elasticsearchChunkIndexService;
@@ -95,55 +91,33 @@ public class DocumentPreprocessingService {
     private void embedAndPersistBatches(SourceDocument sourceDocument,
                                         List<TextSegment> qualitySegments,
                                         IngestionRunContext context) {
-        if (!qualitySegments.isEmpty()) {
-            int chunkCount = qualitySegments.size();
-            int total = chunkCount * 3;
-            int embeddingBatchSize = safeBatchSize(context.getEmbeddingBatchSize());
-            int vectorBatchSize = safeBatchSize(context.getVectorWriteBatchSize());
-            int maxInFlight = effectiveMaxInFlight(context);
-            VectorBatchAccumulator accumulator = new VectorBatchAccumulator(
-                    vectorBatchSize,
-                    (embeddings, segments) -> writeVectorBatch(embeddings, segments, context)
-            );
-
-            runEmbeddingPipeline(
-                    qualitySegments,
-                    embeddingBatchSize,
-                    maxInFlight,
-                    total,
-                    accumulator,
-                    context
-            );
-            accumulator.flush();
-            context.reporter().report(DocumentIngestJobPhase.VECTOR_INDEXING, chunkCount * 2, total);
-
-            int elasticsearchBatchSize = safeBatchSize(context.getElasticsearchBulkBatchSize());
-            long elasticsearchWriteStartedAt = System.nanoTime();
-            try {
-                elasticsearchChunkIndexService.indexSegments(
-                        sourceDocument,
-                        qualitySegments,
-                        elasticsearchBatchSize
-                );
-            } finally {
-                context.getMetrics().recordElasticsearchWrite(
-                        System.nanoTime() - elasticsearchWriteStartedAt,
-                        elasticsearchChunkIndexService.isEnabled()
-                                ? batchCount(qualitySegments.size(), elasticsearchBatchSize)
-                                : 0
-                );
-            }
-            context.reporter().report(DocumentIngestJobPhase.BM25_INDEXING, total, total);
-            log.info("成功写入知识库索引，共 {} 条记录", qualitySegments.size());
-        } else {
-            log.warn("没有有效的文本片段可以入库");
+        if (qualitySegments.isEmpty()) {
+            throw new IllegalStateException("没有有效的文本片段可以入库");
         }
+        context.reporter().assertOwned();
+        elasticsearchChunkIndexService.ensureIndex();
+        VectorBatchAccumulator accumulator = new VectorBatchAccumulator(
+                safeBatchSize(context.getElasticsearchBulkBatchSize()),
+                (embeddings, segments) -> writeIndexBatch(sourceDocument, embeddings, segments, context)
+        );
+        runEmbeddingPipeline(qualitySegments, safeBatchSize(context.getEmbeddingBatchSize()),
+                effectiveMaxInFlight(context), accumulator, context);
+        context.reporter().report(DocumentIngestJobPhase.INDEXING, 0, 1);
+        accumulator.flush();
+        context.reporter().assertOwned();
+        long refreshStartedAt = System.nanoTime();
+        try {
+            elasticsearchChunkIndexService.refreshIndex();
+        } finally {
+            context.getMetrics().recordElasticsearchWrite(System.nanoTime() - refreshStartedAt, 0);
+        }
+        context.reporter().report(DocumentIngestJobPhase.INDEXING, 1, 1);
+        log.info("成功写入知识库索引，共 {} 条记录", qualitySegments.size());
     }
 
     private void runEmbeddingPipeline(List<TextSegment> segments,
                                       int embeddingBatchSize,
                                       int maxInFlight,
-                                      int totalProgress,
                                       VectorBatchAccumulator accumulator,
                                       IngestionRunContext context) {
         ExecutorCompletionService<EmbeddingBatchResult> completionService =
@@ -172,7 +146,7 @@ public class DocumentPreprocessingService {
                 context.reporter().report(
                         DocumentIngestJobPhase.EMBEDDING,
                         embeddedCount,
-                        totalProgress
+                        segments.size()
                 );
                 accumulator.addAll(result.embeddings(), result.segments());
             }
@@ -214,15 +188,14 @@ public class DocumentPreprocessingService {
         }
     }
 
-    private void writeVectorBatch(List<Embedding> embeddings,
-                                  List<TextSegment> segments,
-                                  IngestionRunContext context) {
+    private void writeIndexBatch(SourceDocument sourceDocument, List<Embedding> embeddings,
+                                 List<TextSegment> segments, IngestionRunContext context) {
+        context.reporter().assertOwned();
         long startedAt = System.nanoTime();
         try {
-            context.reporter().assertOwned();
-            embeddingStore.addAll(embeddings, segments);
+            elasticsearchChunkIndexService.bulkIndex(sourceDocument, embeddings, segments);
         } finally {
-            context.getMetrics().recordPgVectorWrite(System.nanoTime() - startedAt);
+            context.getMetrics().recordElasticsearchWrite(System.nanoTime() - startedAt, 1);
         }
     }
 
@@ -390,7 +363,4 @@ public class DocumentPreprocessingService {
         return batchSize == null || batchSize <= 0 ? 1 : batchSize;
     }
 
-    private int batchCount(int itemCount, int batchSize) {
-        return itemCount == 0 ? 0 : (itemCount + batchSize - 1) / batchSize;
-    }
 }

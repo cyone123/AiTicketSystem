@@ -14,7 +14,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -26,8 +25,6 @@ class RetrievalConfigSnapshotProviderTest {
     void recordsEffectiveStateAndWarningsWithoutSecrets() throws Exception {
         HybridRetrievalProperties hybrid = new HybridRetrievalProperties();
         hybrid.setStrategy(HybridRetrievalProperties.Strategy.HYBRID_RERANK);
-        ElasticsearchProperties elasticsearch = new ElasticsearchProperties();
-        elasticsearch.setEnabled(false);
         RerankerProperties reranker = new RerankerProperties();
         reranker.setEnabled(true);
         reranker.setApiKey("");
@@ -41,7 +38,7 @@ class RetrievalConfigSnapshotProviderTest {
         RetrievalConfigSnapshotProvider provider =
                 new RetrievalConfigSnapshotProvider(
                         hybrid,
-                        elasticsearch,
+                        new ElasticsearchProperties(),
                         reranker,
                         objectMapper,
                         knowledgeBaseService,
@@ -54,10 +51,10 @@ class RetrievalConfigSnapshotProviderTest {
 
         assertEquals("HYBRID_RERANK", json.get("strategy").asText());
         assertEquals(12, json.get("fusionCandidateMaxResults").asInt());
-        assertFalse(json.get("bm25Active").asBoolean());
+        assertEquals(1024, json.get("vectorDimensions").asInt());
+        assertEquals(true, json.get("bm25Active").asBoolean());
         assertFalse(json.get("rerankerActive").asBoolean());
-        assertEquals(2, json.get("warnings").size());
-        assertTrue(snapshot.contains("BM25_REQUESTED_BUT_ELASTICSEARCH_DISABLED"));
+        assertEquals(1, json.get("warnings").size());
         assertEquals("multi-kb-v1", json.get("routerSchemaVersion").asText());
         assertEquals("router-model", json.get("routerModelName").asText());
         assertEquals(7L, json.get("knowledgeBaseCatalog").get(0).get("id").asLong());
