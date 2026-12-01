@@ -1,6 +1,5 @@
 package com.smartticket.ai.parsing;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.smartticket.ai.preprocessor.IngestionProgressReporter;
 import com.smartticket.constant.DocumentIngestJobPhase;
 import com.smartticket.entity.DocumentIngestJob;
@@ -23,16 +22,17 @@ import java.util.Objects;
 @Slf4j
 public class MineruDocumentParsingService implements DocumentParsingService {
     private final MineruProperties properties;
-    private final MineruTasksClient client;
+    private final MineruRemoteClient client;
     private final ParseJobStateStore state;
     private final ParsingArtifactStore artifacts;
     private final MineruResultAdapter adapter;
 
-    public MineruDocumentParsingService(MineruProperties properties, MineruTasksClient client,
+    public MineruDocumentParsingService(MineruProperties properties, java.util.List<MineruRemoteClient> clients,
                                         ParseJobStateStore state, ParsingArtifactStore artifacts,
                                         MineruResultAdapter adapter) {
         this.properties = properties;
-        this.client = client;
+        this.client = clients.stream().filter(c -> c.provider() == properties.getProvider()).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No MinerU client for the selected provider"));
         this.state = state;
         this.artifacts = artifacts;
         this.adapter = adapter;
@@ -72,37 +72,38 @@ public class MineruDocumentParsingService implements DocumentParsingService {
                 }
             }
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(properties.getWaitTimeoutMs());
-            boolean uploaded = false;
             while (true) {
                 reporter.assertOwned();
                 if (System.nanoTime() >= deadline) { throw new IOException("MinerU parsing wait timed out"); }
-                JsonNode snapshot;
+                MineruRemoteClient.FileState remote;
                 if (job.getParseTaskId() == null) {
-                    snapshot = client.create(file, hash);
+                    MineruRemoteClient.Receipt receipt = client.submit(file, hash);
                     reporter.assertOwned();
-                    job.setParseTaskId(snapshot.required("task_id").asText());
-                    job.setParseFileId(snapshot.required("files").required(0).required("file_id").asText());
+                    job.setParseTaskId(receipt.taskId());
+                    job.setParseFileId(receipt.fileId());
+                    job.setParseUploadUrl(receipt.upload() == null ? null : receipt.upload().url());
+                    job.setParseUploadCompleted(false);
                     job.setParseStartedAt(LocalDateTime.now());
                     job.setParseArtifactPath(null);
                     state.save(job); // Receipt is durable before uploading bytes.
+                    remote = new MineruRemoteClient.FileState("waiting-file", receipt.upload(), null);
                 } else {
-                    try { snapshot = client.query(job.getParseTaskId()); }
-                    catch (MineruTasksClient.HttpFailure e) {
+                    try { remote = client.poll(job.getParseTaskId(), job.getParseFileId()); }
+                    catch (MineruHttpTransport.HttpFailure e) {
                         if (e.status() != 404 && e.status() != 410) { throw e; }
                         reset(job, fingerprint);
                         state.save(job);
                         continue;
                     }
                 }
-                JsonNode remote = findFile(snapshot, job.getParseFileId());
-                switch (remote.required("status").asText()) {
+                switch (remote.status()) {
                     case "completed" -> {
                         reporter.assertOwned();
                         Path directory = artifacts.attempt(document.getId(), fingerprint);
                         Path zip = directory.resolve("result.zip");
                         try {
-                            client.download(remote.required("result_url").asText(), zip);
-                        } catch (MineruTasksClient.HttpFailure e) {
+                            client.download(remote.resultUrl(), zip);
+                        } catch (MineruHttpTransport.HttpFailure e) {
                             if (e.status() == 404 || e.status() == 410) {
                                 reset(job, fingerprint);
                                 state.save(job);
@@ -112,7 +113,7 @@ public class MineruDocumentParsingService implements DocumentParsingService {
                         }
                         reporter.assertOwned();
                         artifacts.extract(zip, directory);
-                        ParsedDocument parsed = adapter.read(directory);
+                        ParsedDocument parsed = readResult(directory);
                         adapter.validateAssets(directory, parsed);
                         reporter.assertOwned();
                         job.setParseArtifactPath(artifacts.relative(directory));
@@ -128,10 +129,34 @@ public class MineruDocumentParsingService implements DocumentParsingService {
                         throw new IOException("MinerU parsing failed or was canceled");
                     }
                     case "waiting-file" -> {
-                        if (remote.hasNonNull("upload") && !uploaded) {
+                        MineruRemoteClient.Upload upload = remote.upload();
+                        if (upload == null && properties.getProvider() == MineruProperties.Provider.OFFICIAL
+                                && job.getParseUploadUrl() != null) {
+                            upload = new MineruRemoteClient.Upload(job.getParseUploadUrl(), java.util.Map.of());
+                        }
+                        if (upload != null && !Boolean.TRUE.equals(job.getParseUploadCompleted())) {
+                            // Official upload URLs last 24h. An expired receipt is cleared, not silently retried forever.
+                            if (properties.getProvider() == MineruProperties.Provider.OFFICIAL && job.getParseStartedAt() != null
+                                    && job.getParseStartedAt().plusHours(24).isBefore(LocalDateTime.now())) {
+                                reset(job, fingerprint);
+                                state.save(job);
+                                throw new IOException("MinerU official upload link expired");
+                            }
                             reporter.assertOwned();
-                            client.upload(remote.get("upload"), file);
-                            uploaded = true; // Do not repeat a successful PUT while awaiting confirmation.
+                            try {
+                                client.upload(upload, file);
+                            } catch (MineruHttpTransport.HttpFailure e) {
+                                if (properties.getProvider() == MineruProperties.Provider.OFFICIAL
+                                        && (e.status() == 403 || e.status() == 404 || e.status() == 410)) {
+                                    reset(job, fingerprint);
+                                    state.save(job);
+                                }
+                                throw e;
+                            }
+                            reporter.assertOwned();
+                            job.setParseUploadCompleted(true);
+                            job.setParseUploadUrl(null);
+                            state.save(job); // A successful PUT must not be repeated while waiting for server confirmation.
                         }
                     }
                     case "pending", "running" -> { }
@@ -149,18 +174,16 @@ public class MineruDocumentParsingService implements DocumentParsingService {
         }
     }
 
-    private JsonNode findFile(JsonNode snapshot, String fileId) throws IOException {
-        for (JsonNode file : snapshot.path("files")) {
-            if (fileId.equals(file.path("file_id").asText())) { return file; }
-        }
-        throw new IOException("MinerU task response is missing the recorded file ID");
+    private ParsedDocument readResult(Path directory) throws IOException {
+        return properties.getProvider() == MineruProperties.Provider.OFFICIAL
+                ? adapter.readOfficial(directory, properties.getOfficial().getModelVersion()) : adapter.read(directory);
     }
 
     private ParsedDocument readPublished(String path) {
         if (path == null) { return null; }
         try {
             Path directory = artifacts.resolve(path);
-            ParsedDocument parsed = adapter.read(directory);
+            ParsedDocument parsed = readResult(directory);
             adapter.validateAssets(directory, parsed);
             return parsed;
         } catch (IOException e) { return null; }
@@ -170,6 +193,8 @@ public class MineruDocumentParsingService implements DocumentParsingService {
         job.setParseFingerprint(fingerprint);
         job.setParseTaskId(null);
         job.setParseFileId(null);
+        job.setParseUploadUrl(null);
+        job.setParseUploadCompleted(null);
         job.setParseStartedAt(null);
         job.setParseArtifactPath(null);
     }
@@ -178,6 +203,13 @@ public class MineruDocumentParsingService implements DocumentParsingService {
         // Adapter contract changes also invalidate reuse; credentials never enter a persisted fingerprint.
         String config = String.join("\n", "middle-2.0-adapter-1", hash, properties.getBaseUrl(),
                 properties.getServiceVersion(), properties.getTier(), properties.getOcrMode(), properties.getPageRange());
+        if (properties.getProvider() == MineruProperties.Provider.OFFICIAL) {
+            var options = properties.getOfficial();
+            config = String.join("\n", "official-v4-content-list-adapter-1", hash, properties.effectiveBaseUrl(),
+                    properties.getServiceVersion(), options.getModelVersion(), options.getLanguage(),
+                    Boolean.toString(options.isOcr()), Boolean.toString(options.isEnableFormula()),
+                    Boolean.toString(options.isEnableTable()));
+        }
         return HexFormat.of().formatHex(digest().digest(config.getBytes(StandardCharsets.UTF_8)));
     }
 

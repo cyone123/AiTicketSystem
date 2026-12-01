@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Opt-in remote PDF parsing
-The backend SHALL use MinerU 4.1 Tasks for PDF parsing when enabled, uploading local bytes and downloading default artifacts; other formats SHALL retain the existing pipeline.
+The backend SHALL use MinerU 4.1 Tasks for PDF parsing when enabled with provider `self-hosted`, uploading local bytes and downloading default artifacts; other formats SHALL retain the existing pipeline.
 
 #### Scenario: Parser disabled
 - **WHEN** MinerU parsing is disabled
@@ -32,3 +32,23 @@ The backend SHALL preserve reading order, section titles, tables, code, formulas
 #### Scenario: No usable content
 - **WHEN** a parsed PDF has no textual chunks
 - **THEN** ingestion fails without publishing an empty ready version
+
+### Requirement: Selectable official precision API adapter
+The backend SHALL allow selecting `self-hosted` (default) or `official` through configuration. Official mode SHALL use the documented v4 local-upload batch and batch-results APIs, normalize the official content-list output into structural blocks, and isolate task/artifact fingerprints by provider.
+
+#### Scenario: Official receipt recovery
+- **WHEN** an official batch has been created but upload has not completed before a restart
+- **THEN** the fenced persisted batch ID, data ID and upload URL SHALL allow resuming without creating another batch
+
+#### Scenario: Already uploaded file
+- **WHEN** a successful signed PUT was durably recorded and the service still reports waiting-file
+- **THEN** the backend SHALL poll without repeating that successful upload
+
+#### Scenario: Official credentials and errors
+- **WHEN** a signed storage URL is uploaded or downloaded
+- **THEN** the API bearer token SHALL NOT be attached, including same-origin transfers
+- **AND** nonzero business or authentication error envelopes SHALL fail without logging server messages or automatically repeating a POST
+
+#### Scenario: Provider switch
+- **WHEN** configuration switches to another provider
+- **THEN** an existing remote task or artifact from the previous provider SHALL NOT be reused

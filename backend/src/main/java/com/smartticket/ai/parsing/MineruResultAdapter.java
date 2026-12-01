@@ -18,6 +18,10 @@ public class MineruResultAdapter {
 
     public MineruResultAdapter(ObjectMapper json) { this.json = json; }
 
+    public ParsedDocument readOfficial(Path directory, String modelVersion) throws IOException {
+        return new MineruOfficialResultAdapter(json).read(directory, modelVersion);
+    }
+
     public ParsedDocument read(Path directory) throws IOException {
         JsonNode root = json.readTree(directory.resolve("middle_json.json").toFile());
         if (!root.path("schema").asText().equals("docvortex.middle")

@@ -8,6 +8,7 @@ PDFBox extracts plain text without OCR or document structure. Complex PDFs need 
 - Chunk PDF semantic blocks with headings, tables and source locations preserved.
 - Keep existing embedding, indexing, lease and version-publishing behavior.
 - Add protocol, recovery, chunking tests and rollout documentation.
+- Support the official precision API v4 as an alternative adapter with configurable provider selection.
 
 ## Capabilities
 

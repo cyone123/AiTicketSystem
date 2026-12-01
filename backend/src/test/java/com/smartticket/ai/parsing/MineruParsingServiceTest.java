@@ -90,7 +90,7 @@ class MineruParsingServiceTest {
         artifacts = new ParsingArtifactStore(properties, files);
         state = mock(ParseJobStateStore.class);
         when(state.completedArtifacts(anyLong(), anyString())).thenReturn(List.of());
-        service = new MineruDocumentParsingService(properties, new MineruTasksClient(properties, json), state,
+        service = new MineruDocumentParsingService(properties, List.of(new MineruOfficialClient(properties, json), new MineruTasksClient(properties, json)), state,
                 artifacts, new MineruResultAdapter(json));
         job = DocumentIngestJob.builder().id(10L).documentId(1L).leaseOwner("worker").leaseToken("token").build();
         document = new SourceDocument(); document.setId(1L); document.setTitle("原始.pdf");

@@ -25,6 +25,8 @@ public class ParseJobStateStore {
                 .eq("lease_owner", job.getLeaseOwner()).eq("lease_token", job.getLeaseToken())
                 .set("parse_fingerprint", job.getParseFingerprint())
                 .set("parse_task_id", job.getParseTaskId()).set("parse_file_id", job.getParseFileId())
+                .set("parse_upload_url", job.getParseUploadUrl())
+                .set("parse_upload_completed", job.getParseUploadCompleted())
                 .set("parse_started_at", job.getParseStartedAt())
                 .set("parse_artifact_path", job.getParseArtifactPath())
                 .set("update_time", LocalDateTime.now()));

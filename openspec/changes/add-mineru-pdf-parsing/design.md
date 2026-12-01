@@ -16,3 +16,9 @@ Use the user-approved PDF-only plan. MinerU is an existing external service, acc
 ## Rollout and limitations
 
 Apply additive SQL and ES mappings before deployment, then enable on samples. Local artifact directories share the original-file deployment constraints. Service version/config changes invalidate reuse. Real service quality/performance acceptance requires an endpoint and representative PDFs, not supplied yet.
+
+## Official API extension
+
+Configuration selects self-hosted (legacy default) or official precision API v4. Both implement typed receipt/file-state operations and share bounded HTTP transport. Official mode uses one local PDF per upload batch and saves batch/data IDs, upload URL and acknowledgement flag with the same lease fence. Upload URLs are cleared after confirmed PUTs and excluded from entity string rendering. An additive migration supplies these fields for both providers.
+
+The official content-list adapter handles raw `full.md`, `*_content_list.json` and assets separately from the self-hosted Middle JSON parser, then reuses structural chunking and indexes. Provider/model/options enter the official fingerprint; existing self-hosted fingerprints are preserved. Online model, language, OCR, formula and table settings are configured explicitly. API Token is required; no public URL exposure, callbacks or Agent API are introduced. Mock protocol and Spring wiring tests cover both selections; live-account acceptance remains pending.

@@ -1,35 +1,57 @@
 # MinerU 接入部署指南（精简版）
 
-适用于**已部署好的 MinerU 4.1 Tasks API 服务**。本文只说明本项目的接入配置；PDF 使用 MinerU，其他格式沿用原有解析器。
+支持选择**自部署 MinerU 4.1 Tasks API** 或 **MinerU 官方在线精准解析 API v4**；PDF 使用所选服务，其他格式沿用原有解析器。
 
 以下文件路径和命令均以项目根目录为起点。原有 MySQL、Redis、PgVector、Elasticsearch 和模型服务应已正常运行。
 
 ## 1. 更新数据库和 ES
 
-- **先执行一次** [数据库迁移 SQL](../backend/src/main/resources/sql/mineru-pdf-parsing.sql)，再部署新版后端；即使暂不启用 MinerU，也要执行。不要重复执行。
+- 部署前依次执行 [基础迁移](../backend/src/main/resources/sql/mineru-pdf-parsing.sql) 和 [在线 API 迁移](../backend/src/main/resources/sql/mineru-official-api.sql)；已执行过的脚本不要重复执行。新版后端即使使用自部署服务或关闭 MinerU，也需要新增字段。
 - 使用已有 ES 索引时，向 `PUT /实际索引名/_mapping` 提交 [映射文件](../backend/src/main/resources/elasticsearch/mineru-structure-mapping.json) 的 JSON 内容。新索引会自动包含这些字段。
 
 ## 2. 配置并启动后端
 
-在启动后端的同一个 PowerShell 窗口设置：
+在启动后端的同一个 PowerShell 窗口设置公共配置：
 
 ```powershell
-# 加载 MinerU 配置；如已有 include 配置，请在原值后追加 mineru。
+# 如已有 include 配置，请在原值后追加 mineru。
 $env:SPRING_PROFILES_INCLUDE = 'mineru'
 $env:MINERU_ENABLED = 'true'
+$env:MINERU_ARTIFACT_ROOT = 'D:\AiTicketSystem\data\parsing-artifacts'
+```
+
+**自部署模式（默认）：**
+
+```powershell
+$env:MINERU_PROVIDER = 'self-hosted'
 $env:MINERU_BASE_URL = 'http://你的MinerU地址:8000'
 $env:MINERU_SERVICE_VERSION = '4.1.0-deployment-1'
-$env:MINERU_ARTIFACT_ROOT = 'D:\AiTicketSystem\data\parsing-artifacts'
-# 服务启用鉴权时，另行设置 MINERU_API_KEY，值为服务密钥。
+# 服务启用鉴权时，另行设置 MINERU_API_KEY。
+```
 
+**官方在线模式：**会将 PDF 上传至 MinerU 官方服务，需先在 [官网](https://mineru.net/doc/docs/index.html) 申请 Token。
+
+```powershell
+$env:MINERU_PROVIDER = 'official'
+$env:MINERU_BASE_URL = 'https://mineru.net'
+$env:MINERU_API_KEY = '替换为官网申请的Token' # 只填 Token，不加 Bearer 前缀
+$env:MINERU_OFFICIAL_MODEL_VERSION = 'vlm' # 可选 pipeline
+$env:MINERU_SERVICE_VERSION = 'official-v4-1'
+```
+
+二选一配置完成后启动：
+
+```powershell
 mvn -f backend/pom.xml spring-boot:run
 ```
 
-`MINERU_BASE_URL` 填服务根地址，可包含反向代理前缀，**不要追加 `/v1`**。现有激活的业务 profile 保持原配置。
+服务地址均填根地址，**不要追加 `/v1` 或 `/api/v4`**；官方模式留空时默认 `https://mineru.net`，切换时请替换旧的自部署地址。现有业务 profile 保持原配置。
 
-默认使用 `standard`、自动 OCR、完整文档；每 2 秒查询一次，单次请求超时 120 秒，每次入库尝试最多等待解析 30 分钟。服务必须能返回完整的 `docvortex.middle` 2.0 结果包。
+自部署默认 `standard`、自动 OCR，要求完整 `docvortex.middle` 2.0 结果包；官方默认 `vlm`、中文、表格/公式识别开启，接收 `full.md` 与 `*_content_list.json` 结果包。在线语言、强制 OCR 可用 `MINERU_OFFICIAL_LANGUAGE`（默认 `ch`）、`MINERU_OFFICIAL_OCR`（默认 `false`）配置。
 
-原文件目录和解析产物目录都要持久化；多个后端实例需要共享这两处存储。升级 MinerU、模型权重或解析配置后，应更新 `MINERU_SERVICE_VERSION`，避免复用旧产物。
+两种模式均解析完整 PDF，每 2 秒查询一次，单次请求超时 120 秒，每次入库尝试最多等待 30 分钟。在线模式采用精准解析 API，不使用仅返回 Markdown 的 Agent 轻量接口。
+
+原文件目录和解析产物目录都要持久化；多个后端实例需要共享这两处存储。升级服务或模型后，应更新 `MINERU_SERVICE_VERSION`，避免复用旧产物。
 
 ## 3. 检查是否接入成功
 

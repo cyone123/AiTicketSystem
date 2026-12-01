@@ -35,6 +35,9 @@ public class DocumentIngestJob implements Serializable {
     private String parseFingerprint;
     private String parseTaskId;
     private String parseFileId;
+    @lombok.ToString.Exclude
+    private String parseUploadUrl;
+    private Boolean parseUploadCompleted;
     private LocalDateTime parseStartedAt;
     private String parseArtifactPath;
     private String errorMessage;

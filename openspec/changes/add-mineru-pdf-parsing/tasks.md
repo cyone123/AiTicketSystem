@@ -6,3 +6,5 @@
 - [x] 4. Preserve structural metadata through ES and add database/mapping migrations.
 - [x] 5. Add protocol, recovery, chunking and ingestion regression tests; run backend suite.
 - [x] 6. Document rollout, service contract and real-service acceptance procedure; add PDF acceptance corpus.
+
+- [x] 7. Add official API v4 adapter, recoverable uploads, content-list normalization, provider configuration, protocol tests and deployment instructions.
