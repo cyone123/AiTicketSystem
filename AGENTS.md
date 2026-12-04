@@ -2,11 +2,14 @@
 
 ## Project Overview
 
-AiTicketSystem is an enterprise smart ticket + knowledge-base Q&A system (企业智能工单问答系统). Employees chat with an AI assistant backed by RAG over a company knowledge base, optionally search the web, submit/track tickets; admins manage models, prompts, documents, sessions, and statistics.
+AiTicketSystem is an enterprise smart ticket and knowledge-base Q&A system. Employees ask questions over company knowledge bases, optionally search the web, and submit or track tickets. Administrators manage knowledge bases, documents, models, prompts, sessions, statistics, and RAG evaluations.
 
-Two independent projects with own git history:
-- `backend/` — Spring Boot 3.5.6 / Java 21, LangChain4j for AI/RAG, MyBatis-Plus + MySQL, Redis, Elasticsearch, MinIO.
-- `frontend/` — Vue 3 + Vite + Element Plus + Pinia + Vue Router.
+The repository is a Git monorepo with independently built components.
+
+- `backend/` uses Spring Boot 3.5.6, Java 21, LangChain4j, MyBatis-Plus, MySQL, Redis, Elasticsearch, and local document storage.
+- `frontend/` uses Vue 3, Vite, Element Plus, Pinia, and Vue Router.
+- `rag_eval_worker/` contains the Python sidecar for offline RAG evaluation.
+- `benchmark/` contains Locust scenarios, RAG evaluation datasets, and document-ingestion experiments.
 
 ## Commands
 
@@ -16,58 +19,73 @@ mvn spring-boot:run          # port 8080
 mvn test                     # includes TicketWorkflowServiceTest
 mvn test -Dtest=TicketWorkflowServiceTest#method  # single test method
 ```
-Only `com.smartticket.controller` under `/api/**` is scanned by OpenAPI/knife4j.
+OpenAPI scans `com.smartticket.controller`. The template's `springdoc.paths-to-match: /api/**` does not match the controllers' unprefixed mappings. Use a filter that matches the actual controller paths for local OpenAPI discovery.
 
 ### Frontend (run from `frontend/`)
 ```sh
 npm install
 npm run dev      # proxies /api -> http://localhost:8080 (strips /api)
+npm run build
 npm run lint     # eslint --fix --cache
 ```
+
+### RAG evaluation worker (run from `rag_eval_worker/`)
+Set `RAG_EVAL_WORKER_TOKEN` to match the backend. See the [worker README](rag_eval_worker/README.md) for connection and Judge options.
+
+```sh
+python -m pip install -r requirements.txt
+python -m rag_eval_worker.worker --once  # omit --once to keep polling
+python -m pytest -q
+```
+
+### Benchmarks (run from the repository root)
+Use the [benchmark guide](benchmark/README.md) for the isolated backend profile, Locust scenarios, and ingestion experiments.
 
 ## Architecture
 
 ### Request/auth flow
-- All endpoints require a JWT in `Authorization` except `/user/login` and `/user/register` (`WebMvcConfig` + `JwtTokenInterceptor`). The interceptor stashes `userId` in `BaseContext` (ThreadLocal).
-- Frontend attaches the token via axios in `src/utils/http.js`; a 401 clears the store and redirects to `/login`. Routes: `/` chat, `/admin/*` (guarded by `role === 'admin'`), `/login`.
-- Creation/actions use `BaseContext.getCurrentId()`, never a frontend-supplied `userId`.
+- `WebMvcConfig` runs `JwtTokenInterceptor` for MVC requests except `/user/login`, `/user/register`, and `/rag-evaluation/worker/**`. The interceptor reads the JWT from `Authorization` and stores the authenticated user ID in the thread-local `BaseContext`. Worker routes authenticate with `X-RAG-EVAL-WORKER-TOKEN`.
+- Knowledge-base and document management, plus non-worker evaluation APIs, enforce administrator access on the backend. The frontend router also guards `/admin/*` by role.
+- Axios attaches the token in `frontend/src/utils/http.js`. A 401 clears the store and redirects to `/login`. Chat uses native `fetch` and handles its response separately. Employee routes include chat (`/`) and tickets (`/ticket`).
+- Ticket creation and workflow actions take the operator ID from `BaseContext.getCurrentId()`. Several existing session routes take a `userId` request parameter.
 
 ### Ticket workflow/state machine
 - The ticket lifecycle is guarded by `TicketWorkflowService`; do **not** update `ticket.status` directly. All create/assign/reassign/reply/resolve/cancel flows go through it for validation, optimistic locking, and `ticket_status_history` writes.
 - `TicketStatus`: `NEW=1`, `ASSIGNED=2`, `IN_PROGRESS=3`, `CLOSED=4`, `CANCELLED=5`. `TicketAction`: `CREATE`, `ASSIGN`, `REASSIGN`, `REPLY`, `RESOLVE`, `CANCEL`. `ticket.version` is for optimistic locking — failed updates surface as “工单状态已变化，请刷新后重试”.
-- `ticket_reply` is append-only (detail APIs return `replies` + `statusHistories`). Action endpoints: `/ticket/{ticketId}/{assign|reassign|reply|resolve|cancel}`. Employees can only cancel/view their own non-terminal tickets.
-- Apply `backend/src/main/resources/sql/ticket-state-machine.sql` against an existing DB (migrates old `3/4` → `CLOSED/CANCELLED`).
+- `ticket_reply` is append-only. The detail API returns `replies` and `statusHistories`. Workflow action routes use `/ticket/{ticketId}/{assign|reassign|reply|resolve|cancel}`. Employees may view their own tickets in any state and cancel their own non-terminal tickets.
 
 ### AI chat + RAG
 The pipeline lives in `backend/.../ai/`. `AiChatController` exposes `GET /chat` (knowledge base) and `GET /chat/webSearch`, both streaming `Flux<String>`.
 - `MainAiServiceImpl` is a **stateless** `@Component`: the controller passes `modelId` + `RetrievalAugmentor` as method args. Do NOT reintroduce shared mutable setter state — it caused cross-request races.
-- `AiModelFactory` holds a thread-safe `ConcurrentHashMap<modelId, StreamingChatModel>`, seeded with a `"default"` (`AiModelFactory.DEFAULT_MODEL_ID`) from `application.yaml`, then DB-configured models (`model_config`, status=1). Bad individual configs are skipped so one can't abort boot. `build()` supports OpenAI-compatible `openai`/`deepseek`/`qwen`; throws on other types — add a `switch` branch for a non-OpenAI provider.
+- `AiModelFactory` holds a `ConcurrentHashMap` of `modelId` to `StreamingChatModel`. It seeds `default` (`AiModelFactory.DEFAULT_MODEL_ID`) from the backend configuration, then loads enabled `model_config` rows and skips invalid individual configurations. `build()` supports OpenAI-compatible `openai`, `deepseek`, and `qwen`, plus `mock` for benchmark scenarios.
 - **Hot-reload**: `ModelConfigServiceImpl` keeps factory in sync on add/update/enable/delete, **DB-first then cache**, `@Transactional(rollbackFor)`. `AiModelFactory.reload()` rebuilds the whole map as an ops fallback.
-- `RetrievalAugmentor` (`RagConfiguration`): an LLM `QueryRouter` asks whether the question relates to the knowledge base; "否" → no retrievers, otherwise routes to the configured Elasticsearch kNN and BM25 retrievers. Results fuse via RRF (`RrfContentAggregator`), then optionally re-rank via Cohere, wrapped by `ResilientContentAggregator` (reranker failure → RRF-only). Both retrievers filter to ready-version chunks (`ReadyDocumentContentRetriever`). Plus a `CompressingQueryTransformer` and a shared `ContentInjector`. `webSearchRetrievalAugmentor` (SearchApi/bing) is separate, no aggregator.
-- `StreamingReactor.flex()` bridges callback-based `StreamingChatModel` to a Reactor `Flux`. On completion it emits a sentinel `"__TOKEN_USAGE__<n>"` chunk — filtered from the user stream, used for token accounting. The frontend (`AiAsk.vue`) reads via native `fetch` + `ReadableStream` (not axios) and must also strip this marker. `onError` uses `sink.error`; a `started` flag wraps post-token errors as `StreamAlreadyStartedException` so retry/fallback skip them (re-running would duplicate output).
-- **Response metrics**: `ChatMetrics` (`ai/metrics/`) is created per turn in `MainAiServiceImpl` and threaded through `ResilientChatExecutor` → `StreamingReactor`, which records one `onModelAttempt` per (re)subscription — so retries and fallback are counted. `chat()` times memory load + retrieval, `doOnComplete`/`doOnError`/`doOnCancel` finalize it, and `logSummary()` emits exactly one line (guarded by an `AtomicBoolean`) with `ttftMs` (end-to-end first token), `modelTtftMs` (first token measured from the successful attempt's start), `memoryLoadMs`, `retrievalMs`, `generationMs`, `totalMs`, `modelAttempts`, chunk/char counts, throughput, and input/output/total tokens. `status` is `SUCCESS`/`FAILED`/`CANCELLED` (client-aborted streams don't count as failures). `evaluateStructured()` logs the same line with `scene=EVALUATION`. TTFT + total duration also land in `model_call_log` (`ttft_ms`, `total_duration_ms`) via the aspect — apply `backend/src/main/resources/sql/model-call-log-latency.sql`; both are NULL for pre-migration rows.
+- `RagConfiguration` uses `MultiKnowledgeBaseQueryRouter` to ask a model for a structured decision over the enabled knowledge-base catalog. `LOCAL_KB` must select one or more known, enabled knowledge-base IDs. `TICKET_ESCALATION` and `NO_ANSWER` return an empty retriever list. Invalid routing is recorded as `ROUTER_ERROR` and skips retrieval for online chat. Structured evaluation treats it as an error.
+- `KnowledgeBaseRetrieverFactory` builds Elasticsearch kNN and/or BM25 retrievers scoped to the selected `knowledge_base_id` values. `ReadyDocumentContentRetriever` checks candidate ownership and the published ingestion version against MySQL. The `rag.hybrid.strategy` modes are `VECTOR_ONLY`, `BM25_ONLY`, `HYBRID_RRF` (default), and `HYBRID_RERANK`. Hybrid modes use `RrfContentAggregator`. With Cohere configured in rerank mode, `ResilientContentAggregator` handles failures according to the configured policy. Knowledge-base and web-search augmentors share a content injector and use a `CompressingQueryTransformer`. Web search uses SearchApi/Bing separately.
+- `StreamingReactor.flex()` bridges callback-based `StreamingChatModel` to a Reactor `Flux`. It emits `__TOKEN_USAGE__<n>` on completion when usage is available. `MainAiServiceImpl` consumes the marker for accounting and strips it before streaming to the client. `AiAsk.vue` reads via `fetch` and `ReadableStream` and retains a compatibility filter. Post-output model errors are wrapped as `StreamAlreadyStartedException` to prevent a duplicate stream on retry or fallback.
+- **Response metrics**: `ChatMetrics` (`ai/metrics/`) is created per turn in `MainAiServiceImpl` and threaded through `ResilientChatExecutor` → `StreamingReactor`, which records one `onModelAttempt` per (re)subscription — so retries and fallback are counted. `chat()` times memory load + retrieval, `doOnComplete`/`doOnError`/`doOnCancel` finalize it, and `logSummary()` emits exactly one line (guarded by an `AtomicBoolean`) with `ttftMs` (end-to-end first token), `modelTtftMs` (first token measured from the successful attempt's start), `memoryLoadMs`, `retrievalMs`, `generationMs`, `totalMs`, `modelAttempts`, chunk/char counts, throughput, and input/output/total tokens. `status` is `SUCCESS`/`FAILED`/`CANCELLED` (client-aborted streams don't count as failures). `evaluateStructured()` logs the same line with `scene=EVALUATION`. TTFT + total duration also land in `model_call_log` (`ttft_ms`, `total_duration_ms`) via the aspect. Reports tolerate NULL latency values.
 
 ### Resilience (model call fault tolerance)
-- `ResilienceConfiguration` defines per-`modelId` Resilience4j breaker + retry registries (one failing model doesn't trip others). Breaker: count window 10, ≥50% opens, 30s open → half-open. Retry: 3 attempts, exp backoff, ignores `StreamAlreadyStartedException`.
-- `ResilientChatExecutor.execute()`: **retry inner, breaker outer** (breaker sees post-retry outcome). `MainAiServiceImpl.streamWithFallback()` does `onErrorResume` to **auto-degrade to the default model** when a non-default model exhausts retries / breaker open. No fallback if already targeting `default` or stream already started.
+- `ResilienceConfiguration` supplies per-model Resilience4j breakers and retries. Breaker settings are a count window of 10, minimum 5 calls, a 50% failure threshold, and 30 seconds before half-open. Retry uses up to 3 attempts including the first, with exponential backoff from 500 ms. It ignores `StreamAlreadyStartedException`.
+- `ResilientChatExecutor.execute()` applies an idle timeout (`ai.resilience.stream-idle-timeout-ms`) before the first model chunk and between chunks. A pre-output timeout can retry. A timeout after output starts becomes `StreamAlreadyStartedException`. Retry sits inside the circuit breaker so the breaker sees the final retry outcome. `MainAiServiceImpl.streamWithFallback()` can fall back from a non-default model to `default` after an eligible pre-output failure or an open breaker.
 
 ### Chat memory & async persistence
 - Memory persists in Redis via `PersistentChatMemoryStore`, wrapped in `MessageWindowChatMemory` (max 100) by `ChatMemoryConfiguration`. **`memoryId` = `userId:sessionId`** — parsed by substring in several places (`AiMessageAspect`, feedback); preserve it.
 - `AiMessageAspect` `@AfterReturning` on `aiStreamDone(...)`: appends AI message to memory, bumps a Redis token counter, writes `ModelCallLog`, pre-creates `MessageFeedback` — DB writes on the `aiMessagePersistExecutor` async pool (`AsyncConfig`).
 
 ### Document ingestion — durable async job model
-- Upload → MinIO + a `SourceDocument` (UPLOADED). `DocumentController` → `DocumentIngestJobService.submit(documentId)` inserts a durable `document_ingest_job` and returns immediately; frontend polls phase/progress. **No longer synchronous-in-request.**
+- Upload requires an enabled `knowledgeBaseId`, saves the original file under `spring.servlet.multipart.location`, and writes a `SourceDocument` in `UPLOADED` status. Indexing is a separate operation. `GET /document/ingest` and `POST /document/ingest/batch` submit durable `document_ingest_job` rows, and the frontend polls the job status and progress.
 - `DocumentIngestJobService` runs long-lived `workerLoop()` consumers off `documentIngestExecutor`; started once on `ApplicationReadyEvent` (each instance spins up `workerCount` loops, gated by `workersStarted`), and nudged by a 5s `@Scheduled` poll (`rag.ingestion.poll-delay-ms`) plus `triggerAsync()` `Condition` signaling. Workers claim jobs via `claimJob(...)` with an optimistic lease (`lease_owner` + `lease_token` UUID + `lease_until` + per-instance `workerId = hostname-uuid`); stranded-on-crash jobs are reclaimed once the lease expires.
-- **Lease fencing**: every status-mutating DB write goes through `fencedUpdate(job)` — `WHERE id=? AND status=RUNNING AND lease_owner=? AND lease_token=?` — so a stale attempt that lost the lease can never overwrite the new owner. A `LeaseGuard` runs a heartbeat on `documentIngestHeartbeatExecutor` (interval ≤ `leaseTimeout/3`); `renewLease` returning 0, or a persisted progress/complete write matching 0 rows, throws `LostLeaseException` and the worker abandons the attempt cleanly (no `failJob`). `triggerAfterCommit()` defers the wake until the TX commits so a rolled-back submit doesn't waste a poll.
+- **Lease fencing**: worker-owned progress and terminal job updates use `fencedUpdate(job)` keyed by ID, `RUNNING` status, lease owner, and lease token. MinerU parse-state updates enforce the same lease. `LeaseGuard` runs a heartbeat on `documentIngestHeartbeatExecutor` (interval at most one third of the lease timeout, with a one-second floor). A lease renewal that matches no row marks the guard lost. Ownership checks and progress or completion writes that no longer match the lease raise `IngestionLeaseLostException`, stopping the stale attempt without `failJob`. `triggerAfterCommit()` signals workers after the submission transaction commits.
 - Every claimed ingestion attempt gets its own `ingest_version` on the Elasticsearch chunks. After all Bulk items succeed and the index refreshes, `completeJob` publishes `ready_ingest_version` through MySQL and the worker cleans the previous version. `failJob` cleans the failed attempt. Both retrievers enforce the published version through `ReadyDocumentContentRetriever`.
 - **Bounded concurrent embedding** uses `documentEmbeddingExecutor` and the per-document in-flight cap. `VectorBatchAccumulator` groups completed embedding/segment pairs into writes of `rag.ingestion.elasticsearch-bulk-batch-size`. Each Elasticsearch document contains the text, metadata, and embedding.
 - **Progress throttling & metrics**: `ThrottledProgressReporter` wraps the persistent reporter, coalescing intermediate reports by `progress-min-interval-ms`/`progress-min-percent` while always forwarding phase changes and completion events — avoids DB-write storms. `IngestionMetrics` accumulates per-run durations/batch counts (parsing, preprocessing, embedding, Elasticsearch Bulk writes and refresh) thread-safely; `EmbeddingStoreIngestorUtils.ingest` emits one summary log line at the end with `jobId/documentId/ingestVersion` and all timing counters.
-- Pipeline: `EmbeddingStoreIngestorUtils.ingest()` → `DocumentPreprocessingService.ingestWithPreprocessing()`: extension parser (PDFBox/POI/Tika) → `PrioritySeparatorDocumentSplitter` → clean/dedup (`TextCleaner`, `ChunkDeduplicator`) → concurrent embeddings → one Elasticsearch chunk index (`ElasticsearchChunkIndexService`) for BM25 and kNN. Progress via `IngestionProgressReporter` (SUBMITTED→…→SUCCEEDED). An `IngestionRunContext` carries `jobId/ingestVersion` + batch/tuning props + reporter + metrics through the pipeline (`legacy()` for non-job callers).
+- `EmbeddingStoreIngestorUtils.ingest()` reads the source file. The default path selects an extension parser (PDFBox/POI/Tika or text), then uses `PrioritySeparatorDocumentSplitter`, `TextCleaner`, and `ChunkDeduplicator`. With MinerU enabled, PDF uses the selected self-hosted Tasks or official online provider and enters `ingestParsedDocument()` through `StructuralDocumentChunker`. Both paths use the shared embedding and Elasticsearch publishing pipeline. `IngestionRunContext` carries job/version, processing options, reporter, and metrics, with `legacy()` for non-job callers. The MySQL initialization script includes the columns for both MinerU providers. See the [MinerU guide](docs/mineru-deployment-zh.md) for profile settings and existing-index mappings.
 
 ### RAG trace + offline RAGAS evaluation
-- `RagTraceContext` (ThreadLocal) holds a `RagTraceCollector` that records route decision, vector/bm25/fused hits, final chunk ids, and rerank scores through the turn; `MainAiServiceImpl` persists it for online turns.
-- Offline eval under `RagEval*` (`dto/vo/entity/mapper/service/impl`) + `RagEvaluationController` (`/rag-evaluation/**`, admin-gated). `RagEvalDataset` holds `RagEvalCase`s; `promote-trace` turns an online trace into a case draft. An admin creates a `RagEvalRun` (model + prompt + dataset), evaluated inline (`POST /evaluate`) or **dispatched to an out-of-process worker** with `X-RAG-EVAL-WORKER-TOKEN`: `worker/runs/claim` → `/cases` → `/evaluate` per case → `/results` → `/complete|fail`. `GET /runs/compare` does A/B run diffs. Reuses the same `RetrievalAugmentor` / `evaluateStructured()`, so metrics match production.
-- Apply `backend/src/main/resources/sql/rag-evaluation-system.sql` (datasets/cases/runs/results + trace tables); `rag-evaluation-seed.sql` is optional.
+- `RagTraceContext` holds a thread-local `RagTraceCollector` that captures the routing decision, selected knowledge-base IDs, vector/BM25/fused hits, final chunk IDs, and rerank scores. `MainAiServiceImpl` asynchronously persists completed or failed online traces and synchronously persists structured evaluation traces.
+- `RagEvaluationController` exposes the admin APIs under `/rag-evaluation`. A dataset contains cases, and `POST /cases/promote-trace` turns an online trace into a case draft. `POST /evaluate` evaluates one question inline. `POST /runs` creates a pending run with a model, dataset, and frozen prompt. `GET /runs/compare` compares two runs.
+- The worker claims the run, fetches cases, calls `POST /rag-evaluation/worker/evaluate` for each case, publishes results, then completes or fails the run. The backend checks each evaluation against the run's frozen prompt. It records the effective retrieval configuration and knowledge-base catalog at creation and refreshes the snapshot at claim. Online and structured evaluation share the knowledge-base augmentor. The Python worker computes deterministic metrics, including knowledge-base selection when cases supply expected IDs, and optional RAGAS judge metrics.
+- `backend/src/main/resources/sql/init.sql` includes all RAG evaluation and trace tables. Import `rag-evaluation-seed.sql` afterward for optional examples.
 
 ### Realtime statistics
 - `WebSocketConfig` registers a raw `/ws` handler (`ChatHandler`); `WebSocketSessionManger` tracks sessions, `WebSocketTask.sendStatistics()` broadcasts dashboard stats (`@Scheduled` cron currently commented out).
@@ -76,8 +94,9 @@ The pipeline lives in `backend/.../ai/`. `AiChatController` exposes `GET /chat` 
 - Layering: `controller` → `service` (`IXxxService` + `impl/XxxServiceImpl`) → `mapper` (MyBatis-Plus, XML in `resources/mapper/`). `dto`/`vo`/`entity` kept separate; responses wrapped in `Result<T>` / `PageResult<T>`. AI code under `ai/` (`config`, `service`, `tools`, `utils`).
 
 ## Gotchas
-- `application.yaml` and `RagConfiguration` contain hardcoded API keys (DashScope/qwen, SearchApi, Cohere) and DB/Redis passwords — treat as real secrets; don't echo, externalize if asked.
-- Default LLM: Alibaba DashScope via its OpenAI-compatible endpoint (`qwen-max`, embeddings `text-embedding-v4`, dim 1024).
+- Use the tracked `backend/src/main/resources/application.yaml.example` as the reference. `application.yaml` is local and Git-ignored. The template reads default chat and embedding settings from `DEFAULT_LLM_*` and `EMBEDDING_*`, and the optional Cohere key from `COHERE_API_KEY`. MySQL, Redis, Elasticsearch, and worker token settings also have environment overrides. Keep values private. `RagConfiguration` still contains an inline SearchApi credential.
+- Template defaults for the DashScope OpenAI-compatible endpoint are `qwen-plus` for chat and `text-embedding-v4` for embedding.
 - Elasticsearch index settings are under `rag.elasticsearch.*`. The default index is `smartticket-rag-chunks-v2`. Set `vector-dimensions` to match the embedding model output.
-- `application.yaml` paths (multipart upload `location`, etc.) are Windows-absolute (`D:\...`); adjust for the environment.
-- Frontend streaming chat calls `fetch` directly (not axios), setting `Authorization` manually — keep that in sync with the token source in `userStore`.
+- Set `UPLOAD_TEMP_DIR` to a writable directory visible to both the upload handler and ingestion workers. The template's multipart directory is Windows-specific. MinerU parsing artifacts default to its `parsing-artifacts` subdirectory and can be moved with `MINERU_ARTIFACT_ROOT`.
+- Import `backend/src/main/resources/sql/init.sql` into an empty MySQL database using the [README setup notes](README.md#4-初始化数据库). It creates the full schema and seeds one enabled system prompt. See the [hybrid retrieval setup guide](docs/rag-hybrid-retrieval-deployment.md) for the Elasticsearch index and re-ingestion.
+- Keep the streaming chat `Authorization` header in sync with the token source in `userStore`.
