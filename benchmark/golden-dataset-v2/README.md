@@ -19,8 +19,7 @@ v2 是在不可变的 `golden-dataset-v1` 回归层之上构建的检索压力�
 
 新增 64 条检索题按四个 cohort 各 16 条分组。每组 8 条单证据、8 条双证据；其中
 `HYBRID_COMPLEMENTARY` 和 `RERANK_HARD_NEGATIVE` 各有 4 条三证据题，因此新增集合
-正好包含 24 条单证据、32 条双证据和 8 条三证据题。新增检索题中 56 条为 `DEV`，
-14 条为封闭 `HOLDOUT`（每个 cohort 保留 3～4 条）。
+正好包含 24 条单证据、32 条双证据和 8 条三证据题。新增 70 条案例中 56 条为 `DEV`、14 条为封闭 `HOLDOUT`。其中 64 条检索题包含 50 条 `DEV` 和全部 14 条 `HOLDOUT`（每个检索 cohort 保留 3～4 条）。
 
 挑战语料集中布置同主题近邻和硬负例，覆盖：数值/时间相邻、作用域错配、历史版本、
 部分正确、同词异义、跨文档重复和跨知识库相似。`chunk-catalog.json` 记录新增段落的
@@ -45,7 +44,7 @@ python benchmark\golden-dataset-v2\dataset_tool.py validate
 
 ## 导入
 
-前提与 v1 相同：管理员 JWT、文档摄取 Worker、PgVector 和 Elasticsearch 都要可用。
+前提与 v1 相同：需要管理员 JWT，并确保文档摄取 Worker 和 Elasticsearch 可用。
 建议使用独立的评估数据库和索引。导入会创建/复用 `GT-企业制度-v2`、`GT-IT服务-v2`
 及 `enterprise-policy-it-golden-120` v2，不会更新 v1 数据集。
 

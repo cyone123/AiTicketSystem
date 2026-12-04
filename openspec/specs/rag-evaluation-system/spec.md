@@ -1,7 +1,8 @@
 # rag-evaluation-system Specification
 
 ## Purpose
-TBD - created by archiving change add-rag-evaluation-system. Update Purpose after archive.
+Define the evaluation datasets, run lifecycle, traces, and regression reports used to assess RAG behavior.
+
 ## Requirements
 ### Requirement: Evaluation datasets
 The system SHALL allow admins to manage RAG evaluation datasets containing golden questions, expected answers, expected route behavior, expected evidence references, category, difficulty, tags, enabled state, and version metadata.
@@ -19,15 +20,16 @@ The system SHALL allow admins to manage RAG evaluation datasets containing golde
 - **THEN** the system marks affected cases as needing review
 
 ### Requirement: Evaluation run lifecycle
-The system SHALL support creating, claiming, executing, completing, failing, and retrying RAG evaluation runs with immutable snapshots of dataset version, model id, prompt configuration, retrieval configuration, reranker state, evaluator version, and worker version.
+The system SHALL support creating, claiming, executing, completing, failing, and retrying RAG evaluation runs with the dataset version and selected model ID recorded at creation and the system prompt frozen for execution. The backend SHALL capture the effective retrieval configuration, including reranker settings, at creation and refresh it at claim.
 
 #### Scenario: Start evaluation run
 - **WHEN** an admin starts an evaluation run for a dataset
-- **THEN** the system creates a pending run with immutable configuration snapshots
+- **THEN** the system creates a pending run with the frozen prompt and an initial retrieval configuration snapshot
 
 #### Scenario: Worker claims pending run
 - **WHEN** a Python worker claims a pending run
-- **THEN** the system marks the run as running and prevents another worker from claiming the same run concurrently
+- **THEN** the system marks the run as running, records worker identity/version, and refreshes the retrieval snapshot from the effective configuration
+- **AND** the frozen prompt stays the same and no other worker can claim the run concurrently
 
 #### Scenario: Run completes
 - **WHEN** all enabled cases in a run have results

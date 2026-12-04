@@ -6,7 +6,7 @@ AiTicketSystem is an enterprise smart ticket and knowledge-base Q&A system. Empl
 
 The repository is a Git monorepo with independently built components.
 
-- `backend/` uses Spring Boot 3.5.6, Java 21, LangChain4j, MyBatis-Plus, MySQL, Redis, Elasticsearch, and local document storage.
+- `backend/` uses Spring Boot 3.5.6, Java 21, LangChain4j, MyBatis-Plus, MySQL, Redis, Elasticsearch, and local or MinIO document storage.
 - `frontend/` uses Vue 3, Vite, Element Plus, Pinia, and Vue Router.
 - `rag_eval_worker/` contains the Python sidecar for offline RAG evaluation.
 - `benchmark/` contains Locust scenarios, RAG evaluation datasets, and document-ingestion experiments.
@@ -34,7 +34,7 @@ Set `RAG_EVAL_WORKER_TOKEN` to match the backend. See the [worker README](rag_ev
 
 ```sh
 python -m pip install -r requirements.txt
-python -m rag_eval_worker.worker --once  # omit --once to keep polling
+python -m rag_eval_worker.worker --once  # omit --once to drain pending runs until empty or a run fails
 python -m pytest -q
 ```
 
@@ -73,7 +73,7 @@ The pipeline lives in `backend/.../ai/`. `AiChatController` exposes `GET /chat` 
 - `AiMessageAspect` `@AfterReturning` on `aiStreamDone(...)`: appends AI message to memory, bumps a Redis token counter, writes `ModelCallLog`, pre-creates `MessageFeedback` — DB writes on the `aiMessagePersistExecutor` async pool (`AsyncConfig`).
 
 ### Document ingestion — durable async job model
-- Upload requires an enabled `knowledgeBaseId`, saves the original file under `spring.servlet.multipart.location`, and writes a `SourceDocument` in `UPLOADED` status. Indexing is a separate operation. `GET /document/ingest` and `POST /document/ingest/batch` submit durable `document_ingest_job` rows, and the frontend polls the job status and progress.
+- Upload requires an enabled `knowledgeBaseId`, stores the original file locally under `spring.servlet.multipart.location` or in MinIO according to `document.storage.backend`, and writes a `SourceDocument` in `UPLOADED` status. Indexing is a separate operation. `GET /document/ingest` and `POST /document/ingest/batch` submit durable `document_ingest_job` rows, and the frontend polls the job status and progress.
 - `DocumentIngestJobService` runs long-lived `workerLoop()` consumers off `documentIngestExecutor`; started once on `ApplicationReadyEvent` (each instance spins up `workerCount` loops, gated by `workersStarted`), and nudged by a 5s `@Scheduled` poll (`rag.ingestion.poll-delay-ms`) plus `triggerAsync()` `Condition` signaling. Workers claim jobs via `claimJob(...)` with an optimistic lease (`lease_owner` + `lease_token` UUID + `lease_until` + per-instance `workerId = hostname-uuid`); stranded-on-crash jobs are reclaimed once the lease expires.
 - **Lease fencing**: worker-owned progress and terminal job updates use `fencedUpdate(job)` keyed by ID, `RUNNING` status, lease owner, and lease token. MinerU parse-state updates enforce the same lease. `LeaseGuard` runs a heartbeat on `documentIngestHeartbeatExecutor` (interval at most one third of the lease timeout, with a one-second floor). A lease renewal that matches no row marks the guard lost. Ownership checks and progress or completion writes that no longer match the lease raise `IngestionLeaseLostException`, stopping the stale attempt without `failJob`. `triggerAfterCommit()` signals workers after the submission transaction commits.
 - Every claimed ingestion attempt gets its own `ingest_version` on the Elasticsearch chunks. After all Bulk items succeed and the index refreshes, `completeJob` publishes `ready_ingest_version` through MySQL and the worker cleans the previous version. `failJob` cleans the failed attempt. Both retrievers enforce the published version through `ReadyDocumentContentRetriever`.

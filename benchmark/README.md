@@ -33,7 +33,7 @@ mvn spring-boot:run
 $env:BENCHMARK_MYSQL_URL = "jdbc:mysql://localhost:3306/ai_ticket_benchmark"
 $env:BENCHMARK_MYSQL_USERNAME = "root"
 $env:BENCHMARK_MYSQL_PASSWORD = "<benchmark-only-password>"
-$env:BENCHMARK_PGVECTOR_TABLE = "handbook_benchmark"
+$env:BENCHMARK_ELASTICSEARCH_INDEX = "smartticket-rag-chunks-v2-benchmark"
 $env:BENCHMARK_REDIS_DATABASE = "15"
 ```
 
@@ -227,9 +227,8 @@ python -m benchmark.tools.render_report --manifest "$out/manifest.json" `
 
 ## 9. 文档索引管线实验
 
-索引实验工具位于 `benchmark/ingestion/`，实现
-`docs/ingestion-benchmark-plan.md` 和 OpenSpec change
-`add-ingestion-benchmark-suite` 的工件契约。安装仅供 benchmark 使用的依赖：
+索引实验工具位于 `benchmark/ingestion/`。当前口径以 [实验矩阵](ingestion/experiment-matrix.yaml) 和 [OpenSpec 规范](../openspec/specs/ingestion-benchmark-suite/spec.md) 为准。
+[历史实验计划](../docs/archive/ingestion-benchmark-plan.md) 记录迁移前的 PgVector 实验。安装仅供 benchmark 使用的依赖：
 
 ```powershell
 python -m pip install -r benchmark/ingestion/requirements.txt
@@ -334,7 +333,7 @@ python -m benchmark.ingestion cleanup `
 python -m benchmark.ingestion report `
   --results-root benchmark/results/ingestion-YYYYMMDD `
   --summary-output benchmark/results/ingestion-YYYYMMDD/summary.json `
-  --output docs/ingestion-benchmark-report.md
+  --output benchmark/results/ingestion-YYYYMMDD/report.md
 ```
 
 批次层以五轮中位数、范围和 CV 为主，五个样本不报告 batch P95；文档 P50/P95 使用组内全部文档样本。

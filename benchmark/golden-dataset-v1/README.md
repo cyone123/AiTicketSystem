@@ -50,11 +50,11 @@ python benchmark\golden-dataset-v1\dataset_tool.py validate
 ## 2. 导入前提
 
 1. 已按 [数据库初始化说明](../../README.md#4-初始化数据库) 准备包含 RAG 评估表的应用库。
-2. 文档摄取 Worker、PgVector 和 Elasticsearch 均可用。
+2. 文档摄取 Worker 和 Elasticsearch 均可用。
 3. Elasticsearch 必须启用，因为导入工具通过 `/rag-evaluation/documents/{id}/chunks`
    解析证据编号；关闭 ES 时不会猜测 Chunk ID。
 4. 使用管理员 JWT，直接放在 `Authorization` 请求头中。
-5. 推荐使用独立的评估 MySQL、PgVector 表和 Elasticsearch 索引，库中只启用本数据集的两个知识库。
+5. 推荐使用独立的评估 MySQL 和 Elasticsearch 索引，库中只启用本数据集的两个知识库。
 
 第 5 点用于真正忽略系统现有知识库。若在业务数据库中直接导入，Router 仍能看到其他已启用知识库，
 多库 exact-match 会受到目录噪声影响。

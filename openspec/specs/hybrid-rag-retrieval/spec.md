@@ -1,14 +1,19 @@
 # hybrid-rag-retrieval Specification
 
 ## Purpose
-TBD - created by archiving change enhance-rag-hybrid-retrieval. Update Purpose after archive.
+Define knowledge-base-scoped retrieval, candidate ranking, and version visibility for local RAG.
+
 ## Requirements
 ### Requirement: Local RAG uses hybrid retrieval
-The system SHALL retrieve local knowledge-base context from both semantic vector search and Elasticsearch BM25 search when a user question is routed to the local knowledge base.
+The system SHALL query the Elasticsearch kNN and/or BM25 retrievers selected by the configured retrieval strategy, scoped to the enabled knowledge bases selected by routing.
 
-#### Scenario: Knowledge-base question retrieves from both indexes
-- **WHEN** a user asks a question that the local knowledge-base router accepts
-- **THEN** the retrieval pipeline queries both the PgVector retriever and the Elasticsearch BM25 retriever
+#### Scenario: Hybrid strategy queries both retrievers
+- **WHEN** a question is routed to one or more local knowledge bases under a hybrid strategy
+- **THEN** the pipeline queries kNN and BM25 against the same Elasticsearch chunk index, scoped to those knowledge bases
+
+#### Scenario: Single-channel strategy queries one retriever
+- **WHEN** local retrieval uses `VECTOR_ONLY` or `BM25_ONLY`
+- **THEN** the pipeline queries only the configured retrieval channel
 
 #### Scenario: Non-knowledge-base question skips local retrieval
 - **WHEN** a user asks a question that the local knowledge-base router rejects
@@ -40,20 +45,20 @@ The system SHALL rerank the fused candidate list before final context injection 
 - **WHEN** reranking is disabled by configuration
 - **THEN** the system injects context from the fused candidate list without calling an external reranker
 
-### Requirement: Document ingestion synchronizes vector and BM25 indexes
-The system SHALL keep PgVector and Elasticsearch indexes synchronized for local knowledge-base documents.
+### Requirement: Document ingestion publishes one searchable version
+The system SHALL write the text, embedding, and metadata for each chunk to the same Elasticsearch index. Both retrievers SHALL expose only chunks matching the source document's published `ready_ingest_version` in MySQL.
 
-#### Scenario: New document ingestion writes both indexes
-- **WHEN** a source document is successfully cleaned, chunked, deduplicated, and quality-filtered
-- **THEN** the system writes the resulting chunks to PgVector and Elasticsearch with matching source document metadata
+#### Scenario: Publish a new version
+- **WHEN** all Elasticsearch Bulk items succeed and the index refresh completes
+- **THEN** the current fenced attempt publishes the new ready version and the worker attempts to clean the preceding version
 
-#### Scenario: Re-ingestion replaces old chunks
-- **WHEN** a source document is re-ingested
-- **THEN** the system removes existing PgVector embeddings and Elasticsearch documents for that source document before writing refreshed chunks
+#### Scenario: Re-ingestion fails
+- **WHEN** the replacement attempt fails
+- **THEN** the preceding ready version remains available and the worker attempts to clean the failed attempt’s staged chunks
 
 #### Scenario: Document deletion removes searchable chunks
 - **WHEN** a source document is deleted from the knowledge base
-- **THEN** the system removes both PgVector embeddings and Elasticsearch documents associated with that source document
+- **THEN** the system removes its chunks across all ingest versions
 
 ### Requirement: Hybrid retrieval is configurable and observable
 The system SHALL expose configuration for hybrid retrieval parameters and log retrieval diagnostics without leaking secrets.
@@ -71,11 +76,11 @@ The system SHALL handle Elasticsearch and reranker failures in a predictable way
 
 #### Scenario: Elasticsearch indexing fails
 - **WHEN** Elasticsearch indexing fails during document ingestion
-- **THEN** the system does not mark the source document as ready
+- **THEN** the system does not publish the failed attempt as the ready version
 
 #### Scenario: Elasticsearch search fails during chat
 - **WHEN** Elasticsearch search fails during a local RAG chat request
-- **THEN** the system either degrades to vector-only retrieval or returns a clear retrieval failure according to configuration
+- **THEN** the affected search reports a retrieval failure through the existing error handling. Both retrieval channels depend on Elasticsearch
 
 #### Scenario: Reranker fails during chat
 - **WHEN** reranking is enabled but the reranker call fails

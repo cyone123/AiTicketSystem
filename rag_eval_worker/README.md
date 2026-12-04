@@ -19,7 +19,7 @@ Environment variables:
 - `RAG_EVAL_WORKER_TOKEN`: worker token, must match `rag.evaluation.worker.token`
 - `RAG_EVAL_WORKER_ID`: worker instance id, default `local-worker`
 - `RAG_EVAL_WORKER_VERSION`: worker version string, default `local-dev`
-- `RAG_EVAL_ENABLE_RAGAS`: set to `true` to run optional RAGAS metrics
+- `RAG_EVAL_ENABLE_RAGAS`: defaults to `true`. Set it to `false` for a deterministic-only run.
 - `RAGAS_JUDGE_BASE_URL`: OpenAI-compatible judge base URL
 - `RAGAS_JUDGE_API_KEY`: judge API key
 - `RAGAS_JUDGE_MODEL`: judge model, default `qwen-plus`
@@ -55,7 +55,9 @@ $env:RAGAS_EMBEDDING_MODEL="text-embedding-v4"
 .\.venv\Scripts\python.exe -m rag_eval_worker.worker --once
 ```
 
-The admin dashboard creates a pending evaluation run and freezes its system prompt. This worker claims that run and sends the claimed `runId` and `promptSnapshot` with every structured evaluation request. The backend verifies the snapshot against the persisted run before evaluating, so changing the active system prompt cannot affect an in-flight run. The worker then computes deterministic metrics plus RAGAS judge metrics, publishes results, and completes the run. No extra manual Python scoring step is needed after the worker is running.
+Omit `--once` to process pending runs until the queue is empty or a run fails.
+
+The admin dashboard creates a pending evaluation run and freezes its system prompt. This worker claims that run and sends the claimed `runId` and `promptSnapshot` with every structured evaluation request. The backend verifies the snapshot against the persisted run before evaluating, so changing the active system prompt cannot affect an in-flight run. The worker then computes deterministic metrics and, when enabled, RAGAS judge metrics, publishes results, and completes the run. No extra manual Python scoring step is needed after the worker is running.
 
 ## Tests
 

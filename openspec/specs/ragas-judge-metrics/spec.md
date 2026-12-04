@@ -1,7 +1,8 @@
 # ragas-judge-metrics Specification
 
 ## Purpose
-TBD - created by archiving change complete-ragas-judge-metrics. Update Purpose after archive.
+Define how the offline evaluation worker configures a judge, reports its metrics, and applies route-aware gates.
+
 ## Requirements
 ### Requirement: Configured RAGAS judge execution
 The system SHALL allow the Python evaluation worker to run real RAGAS judge metrics using explicitly configured OpenAI-compatible judge and embedding models.

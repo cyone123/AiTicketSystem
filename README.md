@@ -181,6 +181,8 @@ AiTicketSystem/
 └─ AGENTS.md                # 仓库协作说明
 ```
 
+[RAG 评估指南](docs/rag-evaluation-guide.md) · [Benchmark 指南](benchmark/README.md)
+
 ## 🚀 快速开始
 
 ### 1. 环境要求
@@ -251,8 +253,6 @@ USE ai_project;
 SOURCE backend/src/main/resources/sql/init.sql;
 ```
 
-自定义库名时，将 `MYSQL_URL` 指向对应数据库。使用已有数据库时先备份，并按历史版本的迁移说明升级。初始化脚本适用于空库。
-
 脚本没有预设管理员账号。启动后端和前端后，先通过注册页创建账号，再由数据库管理员在应用数据库里执行下面的语句，替换为实际用户名。重新登录后即可进入管理端创建知识库。
 
 ```sql
@@ -302,7 +302,7 @@ $env:RAG_EVAL_ENABLE_RAGAS = 'false'
 .\.venv\Scripts\python.exe -m rag_eval_worker.worker --once
 ```
 
-`--once` 最多领取并执行一次运行，去掉该参数可持续轮询。这个示例仅计算确定性指标。如需加入 Judge 指标，启动前设 `RAG_EVAL_ENABLE_RAGAS=true`，并按 [Worker 配置说明](rag_eval_worker/README.md#configuration) 配置 `RAGAS_JUDGE_*` 和 `RAGAS_EMBEDDING_*`。
+`--once` 最多领取并执行一次运行，去掉该参数会依次处理待办运行，队列为空或某次运行失败时退出。这个示例仅计算确定性指标。如需加入 Judge 指标，启动前设 `RAG_EVAL_ENABLE_RAGAS=true`，并按 [Worker 配置说明](rag_eval_worker/README.md#configuration) 配置 `RAGAS_JUDGE_*` 和 `RAGAS_EMBEDDING_*`。
 
 ## 📌 常用命令
 

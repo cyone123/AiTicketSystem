@@ -1,7 +1,7 @@
 # RAG 评估指南与系统验证文档
 
 > 适用范围：AiTicketSystem 的 RAG 评估子系统（后端 `/rag-evaluation/**` + Python Worker `rag_eval_worker/`）。
-> 配套文档：[rag-evaluation-system.md](./rag-evaluation-system.md)（部署 / 回滚 / 隐私，英文）。
+> Worker 安装及环境变量详见 [Worker README](../rag_eval_worker/README.md)。
 > 本文回答三个问题：**怎么跑一次评估**、**每个指标是什么、在什么策略下该看哪个**、**如何验证评估系统本身是可信的**。
 
 ---
@@ -109,7 +109,7 @@ MainAiServiceImpl.evaluateStructured()            │ 计算确定性指标(metr
 
 运行级聚合（`aggregate_metrics`）是**逐指标平均，且只对产出了该指标的样例平均**。运行门槛 `threshold_result` 对聚合值判定：`max_latency_ms` 是上限，其余全是下限，输出 `{"passed": bool, "failures": [{metric, actual, expected}]}`。
 
-**默认阈值**（Worker `DEFAULT_THRESHOLDS`，与后端 `rag.evaluation.thresholds.*` 保持一致）：
+**默认阈值**（Worker 使用 `DEFAULT_THRESHOLDS` 计算样例与运行结果。修改后端配置不会改变 Worker 的阈值）：
 
 | 指标 | 阈值 |
 |---|---|
@@ -135,6 +135,8 @@ MainAiServiceImpl.evaluateStructured()            │ 计算确定性指标(metr
 3. 知识库文档已完成摄取（评估只检索 `ready_ingest_version` 的 chunk）。
 
 ### 步骤 1：建数据集与黄金样例（管理端「RAG评估」页，或 API）
+
+以下 `/api/rag-evaluation/…` 请求示例通过前端代理发送。直连后端（默认 `http://localhost:8080`）时使用 `/rag-evaluation/…`。管理接口使用管理员 JWT。
 
 ```http
 POST /api/rag-evaluation/datasets        {"name": "it-faq-baseline", "description": "IT常见问题基线集"}
@@ -191,24 +193,17 @@ POST /api/rag-evaluation/runs
 
 ### 步骤 3：启动 Worker 执行
 
+按 [Worker README](../rag_eval_worker/README.md#local-setup) 创建虚拟环境。以下命令从仓库根目录开始，运行一个确定性评估：
+
 ```powershell
 cd rag_eval_worker
-python -m venv .venv ; .venv\Scripts\activate ; pip install -r requirements.txt
-$env:RAG_EVAL_BACKEND_URL="http://localhost:8080"
-$env:RAG_EVAL_WORKER_TOKEN="<与后端一致>"
-# 仅跑确定性指标（快速回归）：
-$env:RAG_EVAL_ENABLE_RAGAS="false"
-# 或开启 RAGAS（完整评估）：
-$env:RAG_EVAL_ENABLE_RAGAS="true"; $env:RAGAS_REQUIRED="true"
-$env:RAGAS_JUDGE_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"
-$env:RAGAS_JUDGE_API_KEY="<key>";  $env:RAGAS_JUDGE_MODEL="qwen-plus"
-$env:RAGAS_EMBEDDING_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"
-$env:RAGAS_EMBEDDING_API_KEY="<key>"; $env:RAGAS_EMBEDDING_MODEL="text-embedding-v4"
-
-python -m rag_eval_worker.worker --once     # 领取并处理一个运行；不带 --once 则连续处理直到无 PENDING
+$env:RAG_EVAL_BACKEND_URL = 'http://localhost:8080'
+$env:RAG_EVAL_WORKER_TOKEN = '<与后端一致>'
+$env:RAG_EVAL_ENABLE_RAGAS = 'false'
+.\.venv\Scripts\python.exe -m rag_eval_worker.worker --once
 ```
 
-> 提醒：裁判模型（`qwen-plus`）与被评模型可以不同；裁判换型号会造成 judge 指标不可比，**A/B 对比必须固定裁判配置**（已记录在 `evaluator_config_snapshot`）。
+去掉 `--once` 时，Worker 会处理至队列为空或某次运行失败。完整评估使用 [Worker 配置示例](../rag_eval_worker/README.md#configuration) 启用 RAGAS。裁判模型可以与被评模型不同，同一组 A/B 实验应固定裁判配置，实际配置记录在 `evaluator_config_snapshot`。
 
 ### 步骤 4：查看结果
 
@@ -226,7 +221,7 @@ GET  /api/rag-evaluation/traces/{traceId}                          # 下钻单�
 GET /api/rag-evaluation/runs/compare?baselineRunId=10&candidateRunId=11
 ```
 
-返回两侧聚合指标 + 三个样例清单：`regressedCaseIds`（基线过、候选挂）、`improvedCaseIds`、`routeChangedCaseIds`。CI/发布检查可用 Worker 的报告工具产出机器可读报告：
+返回两侧聚合指标 + 三个样例清单：`regressedCaseIds`（基线过、候选挂）、`improvedCaseIds`、`routeChangedCaseIds`。CI/发布检查可在 `rag_eval_worker/` 目录运行报告工具，产出机器可读报告：
 
 ```bash
 python -m rag_eval_worker.report --baseline baseline-run.json --candidate candidate-run.json \
@@ -431,6 +426,13 @@ cd backend && mvn test                # 后端整体回归
 1. **重摄取 = 基准失效**：`expectedChunkIds` 绑定 `docId:chunkIndex`，文档重新摄取/换切分/换 embedding 后必须重新校准样例（§5.2 ⚠️ 行）。
 2. **目录 Hash 必须一致**：Router 模型或 Prompt 实验之外的 A/B，要求 `knowledgeBaseCatalogSha256` 一致；否则目录变化会污染结论。
 3. **裁判不可比**：换 judge 模型/版本后，历史 run 的 RAGAS 指标不能横向比较；对比实验固定 `evaluator_config_snapshot`。
-4. **reranker 静默降级**：Cohere 挂掉时线上自动退回 RRF-only，评估也一样——对比重排策略前查后端日志确认没有降级发生。
+4. **reranker 静默降级**：重排失败策略配置为 `DEGRADE` 时，在线问答和评估都会使用 RRF 结果。对比重排策略前查后端日志确认没有降级发生。
 5. **数据集要覆盖负例**：只放 LOCAL_KB 题时 `route_accuracy` 恒为 1 没有意义；保持 NO_ANSWER（幻觉陷阱）与 TICKET_ESCALATION（业务闭环）样例占比。
 6. **只有 READY 样例参评**：Worker 只加载 `enabled=true AND review_status=READY`；目录或文档变化产生的 REVIEW_NEEDED 样例必须重新校准。
+
+## 8. 部署、数据保留与回退
+
+- 在测试环境先用低采样率启用线上 Trace，完成 seed 样例的证据校准并运行确定性基线。验证裁判模型的评分后，再启用 RAGAS 并把回归报告接入发布检查。
+- 后端通过 `rag.evaluation.enabled` 控制评估功能，通过 `rag.evaluation.trace.enabled`、`sample-rate` 和 `retention-days` 控制线上 Trace 的采集和保留。线上过期清理会保留已标记为评估关联的 Trace，例如已提升为样例草稿的线上 Trace。
+- Trace 保存路由、分块 ID 和排序、模型及调用指标，以及截断的问题、回答预览和改写查询。完整证据文本由结构化评估接口提供给受信任的调用方。Trace 由管理员查看，Worker 接口使用独立的 `X-RAG-EVAL-WORKER-TOKEN`。
+- 暂停评估时停止 Worker。需要暂停线上 Trace 时，设置 `rag.evaluation.trace.enabled=false` 并重启后端。保留已有评估表和历史结果，恢复时重新启用配置和 Worker。

@@ -1,6 +1,6 @@
 # 文档索引管线正式基准报告
 
-> 状态：正式实验完成。实验日期为 2026-08-08，基线代码为 `83cd47ee345b8236a1a65390e7c06a0d0addbdbb`（`main`，实验启动时 clean）。
+> 状态：正式实验完成。实验日期为 2026-08-08，基线代码为 `83cd47ee345b8236a1a65390e7c06a0d0addbdbb`（实验记录中的 `main`，启动时工作区干净）。这是 PgVector 迁移前的历史基准，该提交在当前仓库历史中不可解析。当前 Elasticsearch 单索引实验参见 [Benchmark 指南](../benchmark/README.md#9-文档索引管线实验)。
 
 ## 1. 结论摘要
 
@@ -129,7 +129,7 @@ T0 使用 `W/C/F=4/8/2, EB/VB=60/64, pool=8, queue=8`。5 次正式轮次的墙�
 - 所有 379 个实际运行轮次的 `cleanup.json.executed` 均为 `true`。清理严格限定本轮 document IDs、job IDs 与 ingest versions，不做模糊匹配。
 - 收尾审计确认实验标题文档、临时应用管理员和临时 MySQL principal 均为 0；专用 PgVector 表与 ES 索引删除前也均为 0 条。隔离库克隆时已有的 32 篇 golden-dataset 文档和 40 个历史成功任务不属于本实验，已原样保留。
 - 有效轮次均满足：提交数等于成功数、失败/未决为 0、每篇文档仅一个成功任务、ready version 已发布、PgVector 行数符合冻结 chunk 数、chunk identity 无重复；ES 开启时还要求 PgVector/ES 当前版本行数一致。
-- 汇总数据：[final-summary.json](../benchmark/results/ingestion-formal-20260808/final-summary.json)；自动报告：[generated-report.md](../benchmark/results/ingestion-formal-20260808/generated-report.md)；正式矩阵：[formal-matrix.yaml](../benchmark/results/ingestion-formal-20260808/formal-matrix.yaml)；执行顺序：[execution-order.json](../benchmark/results/ingestion-formal-20260808/execution-order.json)。
+- 原始工件位于实验工作区的 `benchmark/results/ingestion-formal-20260808/`，包括 `final-summary.json`、`generated-report.md`、`formal-matrix.yaml` 和 `execution-order.json`。该目录由 Git 忽略，克隆仓库仅包含本报告。
 
 ## 7. 简历准入话术
 
