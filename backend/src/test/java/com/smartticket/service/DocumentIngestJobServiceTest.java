@@ -51,7 +51,7 @@ class DocumentIngestJobServiceTest {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
         DocumentIngestJob activeJob = job(DocumentIngestJobStatus.RUNNING, 1);
-        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
+        when(fixture.sourceDocumentMapper.selectByIdForUpdate(7L)).thenReturn(document);
         when(fixture.jobMapper.selectActiveByDocumentId(7L)).thenReturn(activeJob);
 
         DocumentIngestJobVO result = fixture.service.submit(7L);
@@ -65,7 +65,7 @@ class DocumentIngestJobServiceTest {
     void submitCreatesPendingJobWithoutEnqueuingAnotherWorkerLoop() {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
-        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
+        when(fixture.sourceDocumentMapper.selectByIdForUpdate(7L)).thenReturn(document);
         when(fixture.jobMapper.selectActiveByDocumentId(7L)).thenReturn(null);
         doAnswer(invocation -> {
             DocumentIngestJob job = invocation.getArgument(0);
@@ -97,7 +97,7 @@ class DocumentIngestJobServiceTest {
         Fixture fixture = fixture();
         SourceDocument document = sourceDocument(SourceDocumentStatus.UPLOADED, null);
         DocumentIngestJob activeJob = job(DocumentIngestJobStatus.PENDING, 0);
-        when(fixture.sourceDocumentMapper.selectById(7L)).thenReturn(document);
+        when(fixture.sourceDocumentMapper.selectByIdForUpdate(7L)).thenReturn(document);
         when(fixture.jobMapper.selectActiveByDocumentId(7L)).thenReturn(null, activeJob);
         doThrow(new DuplicateKeyException("duplicate active job"))
                 .when(fixture.jobMapper).insert(any(DocumentIngestJob.class));

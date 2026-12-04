@@ -7,7 +7,9 @@ import com.smartticket.ai.utils.EmbeddingStoreIngestorUtils;
 import com.smartticket.entity.DocumentIngestJob;
 import com.smartticket.entity.SourceDocument;
 import com.smartticket.properties.DocumentIngestionProperties;
+import com.smartticket.properties.DocumentStorageProperties;
 import com.smartticket.properties.FileProperties;
+import com.smartticket.storage.DocumentFileStorage;
 import dev.langchain4j.data.document.Document;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -113,7 +115,8 @@ class MineruIngestionIntegrationTest {
         var ingestor = new EmbeddingStoreIngestorUtils(); var files = new FileProperties(); files.setLocation(temp.toString());
         ReflectionTestUtils.setField(ingestor, "mineruParser", parser);
         ReflectionTestUtils.setField(ingestor, "preprocessingService", preprocessing);
-        ReflectionTestUtils.setField(ingestor, "fileProperties", files);
+        ReflectionTestUtils.setField(ingestor, "documentFileStorage",
+                new DocumentFileStorage(files, new DocumentStorageProperties()));
         ReflectionTestUtils.setField(ingestor, "ingestionProperties", new DocumentIngestionProperties());
         return ingestor;
     }

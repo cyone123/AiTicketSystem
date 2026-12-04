@@ -537,7 +537,13 @@ public class DocumentIngestJobService {
     }
 
     private SourceDocument requireIngestibleDocument(Long documentId) {
-        SourceDocument document = requireDocument(documentId);
+        if (documentId == null) {
+            throw new BusinessException("文档ID不能为空");
+        }
+        SourceDocument document = sourceDocumentMapper.selectByIdForUpdate(documentId);
+        if (document == null) {
+            throw new BusinessException("源文档不存在");
+        }
         Integer status = document.getStatus();
         if (status == null
                 || (status != SourceDocumentStatus.UPLOADED

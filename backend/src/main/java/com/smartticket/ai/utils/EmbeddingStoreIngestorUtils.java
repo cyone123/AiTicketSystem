@@ -14,7 +14,7 @@ import com.smartticket.entity.DocumentIngestJob;
 import com.smartticket.entity.SourceDocument;
 import com.smartticket.mapper.SourceDocumentMapper;
 import com.smartticket.properties.DocumentIngestionProperties;
-import com.smartticket.properties.FileProperties;
+import com.smartticket.storage.DocumentFileStorage;
 import dev.langchain4j.data.document.Document;
 import dev.langchain4j.data.document.DocumentParser;
 import dev.langchain4j.data.document.loader.FileSystemDocumentLoader;
@@ -34,7 +34,7 @@ import java.util.Optional;
 public class EmbeddingStoreIngestorUtils {
 
     @Resource
-    private FileProperties fileProperties;
+    private DocumentFileStorage documentFileStorage;
 
     @Resource
     private SourceDocumentMapper sourceDocumentMapper;
@@ -86,8 +86,8 @@ public class EmbeddingStoreIngestorUtils {
             long parsingStartedAt = System.nanoTime();
             Document document = null;
             ParsedDocument parsed = null;
-            try {
-                Path file = Path.of(fileProperties.getLocation(), sourceDocument.getStorageName());
+            try (var source = documentFileStorage.open(sourceDocument.getStorageName())) {
+                Path file = source.path();
                 if (mineruParser.supports(extension)) {
                     parsed = mineruParser.parse(file, sourceDocument, job, context.reporter());
                 } else {

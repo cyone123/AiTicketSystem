@@ -11,12 +11,12 @@ import com.smartticket.exception.BusinessException;
 import com.smartticket.exception.FileIsEmptyException;
 import com.smartticket.mapper.DocumentIngestJobMapper;
 import com.smartticket.mapper.SourceDocumentMapper;
-import com.smartticket.properties.FileProperties;
 import com.smartticket.result.PageResult;
 import com.smartticket.service.DocumentIngestBatchMetricsService;
 import com.smartticket.service.DocumentIngestJobService;
 import com.smartticket.service.ISourceDocumentService;
 import com.smartticket.service.KnowledgeBaseService;
+import com.smartticket.storage.DocumentFileStorage;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.smartticket.vo.DocumentIngestJobVO;
 import com.smartticket.vo.DocumentBatchIngestItemVO;
@@ -25,11 +25,11 @@ import com.smartticket.vo.SourceDocumentVO;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -56,7 +56,7 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     private EmbeddingStoreIngestorUtils ingestorUtils;
 
     @Resource
-    private FileProperties fileProperties;
+    private DocumentFileStorage documentFileStorage;
 
     @Resource
     private SourceDocumentMapper sourceDocumentMapper;
@@ -136,19 +136,32 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
             throw new FileIsEmptyException("上传的文件为空");
         }
         String originalFilename = file.getOriginalFilename();
-        Path uploadPath = Paths.get(fileProperties.getLocation());
-        String name = UUID.randomUUID() + getFileExtension(originalFilename);
-        Path filePath = uploadPath.resolve(name);
-
+        String storageName = documentFileStorage.newStorageName(UUID.randomUUID() + getFileExtension(originalFilename));
+        SourceDocument uploadedDocument = new SourceDocument(null, originalFilename, storageName,
+                LocalDateTime.now(), SourceDocumentStatus.UPLOADED);
+        uploadedDocument.setKnowledgeBaseId(knowledgeBaseId);
         try {
-            file.transferTo(filePath.toFile());
-            log.info("文档上传完成");
-            SourceDocument uploadedDocument = new SourceDocument(null, originalFilename, name, LocalDateTime.now(), SourceDocumentStatus.UPLOADED);
-            uploadedDocument.setKnowledgeBaseId(knowledgeBaseId);
-            this.save(uploadedDocument);
-            return toVO(uploadedDocument);
+            documentFileStorage.store(storageName, file);
+            if (!this.save(uploadedDocument)) {
+                throw new BusinessException("保存文档记录失败");
+            }
         } catch (IOException e) {
-            throw new RuntimeException(e.getMessage());
+            cleanupFailedUpload(storageName);
+            log.warn("保存原始文档失败: {}", storageName, e);
+            throw new BusinessException("保存原始文档失败");
+        } catch (RuntimeException e) {
+            cleanupFailedUpload(storageName);
+            throw e;
+        }
+        log.info("文档上传完成");
+        return toVO(uploadedDocument);
+    }
+
+    private void cleanupFailedUpload(String storageName) {
+        try {
+            documentFileStorage.delete(storageName);
+        } catch (IOException | RuntimeException e) {
+            log.warn("清理上传失败的原始文档失败: {}", storageName, e);
         }
     }
 
@@ -179,8 +192,9 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     }
 
     @Override
+    @Transactional
     public void delete(Long documentId) {
-        SourceDocument document = sourceDocumentMapper.selectById(documentId);
+        SourceDocument document = sourceDocumentMapper.selectByIdForUpdate(documentId);
         if (document == null) {
             throw new BusinessException("源文档不存在");
         }
@@ -191,6 +205,12 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
         ragEvalDatasetService.markCasesReviewNeededBySourceDocument(documentId);
         ingestorUtils.deleteEmbeddings(documentId);
         sourceDocumentMapper.deleteById(documentId);
+        try {
+            documentFileStorage.delete(document.getStorageName());
+        } catch (IOException e) {
+            log.warn("删除原始文档失败: documentId={}", documentId, e);
+            throw new BusinessException("删除原始文档失败");
+        }
         ingestorUtils.deleteParsingArtifacts(documentId);
     }
 
@@ -205,10 +225,8 @@ public class SourceDocumentServiceImpl extends ServiceImpl<SourceDocumentMapper,
     }
 
     private String getFileExtension(String filename) {
-        return Optional.ofNullable(filename)
-                .filter(f -> f.contains("."))
-                .map(f -> f.substring(filename.lastIndexOf("."))
-                ).orElse("");
+        String extension = StringUtils.getFilenameExtension(filename == null ? null : filename.replace('\\', '/'));
+        return extension != null && extension.matches("[a-zA-Z0-9]{1,16}") ? "." + extension : "";
     }
 
     private SourceDocumentVO toVO(SourceDocument sourceDocument) {

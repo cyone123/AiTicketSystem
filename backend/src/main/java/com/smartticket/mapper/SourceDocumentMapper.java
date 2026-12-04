@@ -17,6 +17,9 @@ import org.apache.ibatis.annotations.Select;
  */
 @Mapper
 public interface SourceDocumentMapper extends BaseMapper<SourceDocument> {
+    @Select("select * from source_document where id = #{id} for update")
+    SourceDocument selectByIdForUpdate(Long id);
+
 
     @Select("select * from source_document")
     Page<SourceDocument> pageQuery(IPage<SourceDocument> page);
