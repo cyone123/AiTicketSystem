@@ -20,7 +20,7 @@
 
 ## 2. 启动
 
-先创建独立 MySQL 数据库并应用项目 SQL，再从 `backend/` 启动：
+先在独立的 MySQL 空库中导入 [init.sql](../backend/src/main/resources/sql/init.sql)，再从 `backend/` 启动：
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "benchmark"
@@ -268,7 +268,7 @@ Executor 和模型模式均为启动期配置，每个组都必须由生命周�
 
 ### 9.3 运行一个组
 
-先准备隔离的 MySQL、Redis DB 和 Elasticsearch 索引，应用项目 SQL，并设置 benchmark-only
+先准备隔离的 MySQL、Redis DB 和 Elasticsearch 索引，按本指南初始化 MySQL，并设置 benchmark-only
 凭据。生命周期脚本校验矩阵、启动隐藏的 Maven/Java 进程、验证监听进程确实是本次 launcher 的
 后代、等待就绪、运行 warm-up/measured rounds，最后只终止本次记录的 PID：
 

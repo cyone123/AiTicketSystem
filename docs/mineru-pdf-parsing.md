@@ -4,7 +4,7 @@
 
 The backend supports either an existing self-hosted **MinerU 4.1 Tasks API** (`provider=self-hosted`, default) or the **official precision API v4** (`provider=official`). This repository does not deploy MinerU or add a Python worker. PDF parsing is opt-in; all other file formats use the original pipeline.
 
-1. Apply `backend/src/main/resources/sql/mineru-pdf-parsing.sql` once to the backend MySQL database **before deploying this backend**, even when MinerU is disabled. Then apply `backend/src/main/resources/sql/mineru-official-api.sql` once. Existing deployments only need this second migration if the first was already applied. MyBatis selects the new nullable job columns.
+1. For a new deployment, follow the [database initialization instructions](../README.md#4-初始化数据库). The schema includes the ingestion job fields for both MinerU providers.
 2. For an existing ES index, send `PUT /<configured-index>/_mapping` with the JSON body in `backend/src/main/resources/elasticsearch/mineru-structure-mapping.json`. New indexes include the mapping automatically. No existing vectors/documents need rebuilding.
 3. Deploy with parsing disabled, then add the `mineru` Spring profile alongside your normal profile and configure environment variables:
 

@@ -1,5 +1,5 @@
 -- Optional seed dataset for initial RAG evaluation calibration.
--- Apply after rag-evaluation-system.sql.
+-- Import into the application database after init.sql.
 
 insert into rag_eval_dataset (name, description, version, status, owner_id, create_time, update_time)
 select 'student-handbook-baseline',

@@ -2,15 +2,9 @@
 
 This document describes how to deploy, operate, and roll back the AiTicketSystem RAG evaluation system.
 
-## Database Migration
+## Database Initialization
 
-Apply these scripts to the application database:
-
-1. `backend/src/main/resources/sql/rag-evaluation-system.sql`
-2. Optional seed data: `backend/src/main/resources/sql/rag-evaluation-seed.sql`
-
-For an existing evaluation installation, also apply
-`backend/src/main/resources/sql/rag-evaluation-multi-kb-routing.sql`.
+Initialize a new application database with [init.sql](../backend/src/main/resources/sql/init.sql). It includes the RAG evaluation tables, online traces and multi-knowledge-base routing fields. To load the sample dataset, import [rag-evaluation-seed.sql](../backend/src/main/resources/sql/rag-evaluation-seed.sql) afterward.
 
 The seed dataset is intentionally marked with some `REVIEW_NEEDED` cases because source document ids and chunk ids must be calibrated after the local knowledge base is ingested.
 
@@ -115,7 +109,7 @@ Only admins can view trace data. Worker APIs require `X-RAG-EVAL-WORKER-TOKEN`.
 
 ## Staging Rollout
 
-1. Deploy database migration.
+1. Check that the initialized application database includes the evaluation tables.
 2. Enable trace sampling at a low rate in staging.
 3. Seed the initial dataset and calibrate expected chunk ids.
 4. Run several baseline evaluations.

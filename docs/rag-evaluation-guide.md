@@ -27,7 +27,7 @@ MainAiServiceImpl.evaluateStructured()            │ 计算确定性指标(metr
 
 关键点：**评估链路与线上问答复用同一套 `RetrievalAugmentor` 与模型工厂**，`evaluateStructured()` 的日志行带 `scene=EVALUATION`。因此评估结果能直接代表线上行为；反过来说，**想评估"另一种检索策略"，必须先把后端配置改成那种策略**（见 §5）。
 
-### 1.2 数据模型（`sql/rag-evaluation-system.sql`）
+### 1.2 数据模型（`sql/init.sql`）
 
 | 表 | 作用 | 关键字段 |
 |---|---|---|
@@ -130,7 +130,7 @@ MainAiServiceImpl.evaluateStructured()            │ 计算确定性指标(metr
 
 ### 步骤 0：一次性准备
 
-1. 新安装执行 `backend/src/main/resources/sql/rag-evaluation-system.sql`；已有评估表的环境追加执行 `rag-evaluation-multi-kb-routing.sql`。可选执行 `rag-evaluation-seed.sql`。
+1. 按 [数据库初始化说明](../README.md#4-初始化数据库) 准备应用库。初始化脚本已包含评估和多知识库路由字段。可选导入 `rag-evaluation-seed.sql`。
 2. 后端 `rag.evaluation.enabled=true`、`rag.evaluation.worker.token` 设为非默认值（Worker 侧 `RAG_EVAL_WORKER_TOKEN` 必须一致）。
 3. 知识库文档已完成摄取（评估只检索 `ready_ingest_version` 的 chunk）。
 

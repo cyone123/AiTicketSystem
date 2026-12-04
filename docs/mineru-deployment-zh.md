@@ -6,7 +6,7 @@
 
 ## 1. 更新数据库和 ES
 
-- 部署前依次执行 [基础迁移](../backend/src/main/resources/sql/mineru-pdf-parsing.sql) 和 [在线 API 迁移](../backend/src/main/resources/sql/mineru-official-api.sql)；已执行过的脚本不要重复执行。新版后端即使使用自部署服务或关闭 MinerU，也需要新增字段。
+- 新部署按 [数据库初始化说明](../README.md#4-初始化数据库) 创建应用库。初始化脚本已包含两种 MinerU 模式所需的入库任务字段。
 - 使用已有 ES 索引时，向 `PUT /实际索引名/_mapping` 提交 [映射文件](../backend/src/main/resources/elasticsearch/mineru-structure-mapping.json) 的 JSON 内容。新索引会自动包含这些字段。
 
 ## 2. 配置并启动后端
